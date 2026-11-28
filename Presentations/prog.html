@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Последняя линия — Блок программирования (НТО 2026/2027)</title>
+<style>
+  @page {
+    size: 1280px 720px;
+    margin: 0;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  :root {
+    --bg-dark: #15120F;
+    --bg-panel: #1D1814;
+    --bg-card: #241E19;
+    --bg-card-soft: rgba(36, 30, 25, 0.88);
+    --amber: #E59A38;
+    --amber-dim: rgba(229, 154, 56, 0.22);
+    --paper: #E8DEC8;
+    --paper-dim: #BFB39A;
+    --radio-green: #5CE08A;
+    --radio-green-dim: rgba(92, 224, 138, 0.16);
+    --alert-red: #C94038;
+    --alert-red-dim: rgba(201, 64, 56, 0.20);
+    --border: rgba(229, 154, 56, 0.26);
+    --border-subtle: rgba(232, 222, 200, 0.12);
+    --font-mono: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+    --font-sans: 'Segoe UI', 'Inter', Arial, sans-serif;
+  }
+
+  html, body {
+    width: 1280px;
+    background: #0D0B09;
+    color: var(--paper);
+    font-family: var(--font-sans);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .slide {
+    width: 1280px;
+    height: 720px;
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 14% 85%, rgba(229, 154, 56, 0.10) 0%, transparent 52%),
+      radial-gradient(ellipse at 88% 18%, rgba(92, 224, 138, 0.05) 0%, transparent 44%),
+      linear-gradient(180deg, #171310 0%, #15120F 55%, #120F0C 100%);
+    page-break-after: always;
+    break-after: page;
+    display: flex;
+    flex-direction: column;
+    padding: 28px 44px 24px 44px;
+  }
+
+  .slide:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  /* Technical bunker grid + subtle vignette */
+  .slide::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(232, 222, 200, 0.028) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(232, 222, 200, 0.028) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .slide::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .slide > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header & Footer */
+  .slide-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+
+  .section-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: var(--bg-dark);
+    background: var(--amber);
+    padding: 3px 9px;
+    border-radius: 2px;
+    font-weight: 700;
+  }
+
+  .section-tag.green {
+    background: var(--radio-green);
+  }
+
+  .section-tag.red {
+    background: var(--alert-red);
+    color: #FFF4EC;
+  }
+
+  .slide-title {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--paper);
+    letter-spacing: 0.4px;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--paper-dim);
+  }
+
+  .toc-back {
+    color: var(--radio-green);
+    border: 1px solid rgba(92, 224, 138, 0.35);
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+  }
+
+  .slide-num {
+    color: var(--amber);
+    font-weight: 700;
+  }
+
+  .slide-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .slide-footer {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: rgba(191, 179, 154, 0.65);
+    letter-spacing: 0.8px;
+    flex-shrink: 0;
+  }
+
+  .footer-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--radio-green);
+    margin-right: 7px;
+    vertical-align: middle;
+  }
+
+  /* Reusable components */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    height: 100%;
+  }
+
+  .grid-2-wide {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 18px;
+    height: 100%;
+  }
+
+  .grid-2-narrow {
+    display: grid;
+    grid-template-columns: 0.88fr 1.12fr;
+    gap: 18px;
+    height: 100%;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--bg-card-soft);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 15px 17px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card.amber {
+    border-color: rgba(229, 154, 56, 0.42);
+    box-shadow: inset 3px 0 0 var(--amber);
+  }
+
+  .card.green {
+    border-color: rgba(92, 224, 138, 0.38);
+    box-shadow: inset 3px 0 0 var(--radio-green);
+  }
+
+  .card.red {
+    border-color: rgba(201, 64, 56, 0.48);
+    box-shadow: inset 3px 0 0 var(--alert-red);
+  }
+
+  .card.paper {
+    background: #E8DEC8;
+    color: #1D1814;
+    border-color: #C7B99B;
+  }
+
+  .card-title {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--amber);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 8px;
+  }
+
+  .card.green .card-title { color: var(--radio-green); }
+  .card.red .card-title { color: #EA6B63; }
+  .card.paper .card-title { color: #7C4410; }
+
+  .lead {
+    font-size: 14.5px;
+    line-height: 1.48;
+    color: var(--paper);
+  }
+
+  .muted {
+    font-size: 13px;
+    line-height: 1.44;
+    color: var(--paper-dim);
+  }
+
+  ul.clean {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  ul.clean li {
+    font-size: 13.5px;
+    line-height: 1.42;
+    color: var(--paper);
+    padding-left: 15px;
+    position: relative;
+  }
+
+  ul.clean li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: var(--amber);
+    font-size: 12px;
+  }
+
+  ul.clean.green li::before { color: var(--radio-green); }
+  ul.clean.red li::before { color: #EA6B63; }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: rgba(92, 224, 138, 0.11);
+    color: var(--radio-green);
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 1px solid rgba(92, 224, 138, 0.22);
+  }
+
+  code.amber-code {
+    background: rgba(229, 154, 56, 0.13);
+    color: var(--amber);
+    border-color: rgba(229, 154, 56, 0.28);
+  }
+
+  code.red-code {
+    background: rgba(201, 64, 56, 0.16);
+    color: #F28B82;
+    border-color: rgba(201, 64, 56, 0.34);
+  }
+
+  .pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: rgba(229, 154, 56, 0.12);
+    color: var(--amber);
+  }
+
+  .pill.green {
+    border-color: rgba(92, 224, 138, 0.35);
+    background: var(--radio-green-dim);
+    color: var(--radio-green);
+  }
+
+  .pill.red {
+    border-color: rgba(201, 64, 56, 0.45);
+    background: var(--alert-red-dim);
+    color: #F28B82;
+  }
+
+  /* Screenshot frames */
+  .shot-frame {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #0B0907;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .shot-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .shot-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(180deg, transparent 0%, rgba(15, 12, 9, 0.92) 45%);
+    padding: 16px 12px 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--paper);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .shot-caption span.tag {
+    color: var(--amber);
+    font-weight: 700;
+  }
+
+  /* Code snippet box */
+  .code-block {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.48;
+    background: #100E0C;
+    border: 1px solid rgba(92, 224, 138, 0.25);
+    border-radius: 5px;
+    padding: 10px 13px;
+    color: #D7E5DA;
+    white-space: pre;
+    overflow: hidden;
+  }
+
+  .code-block .c-dim { color: #7C7367; }
+  .code-block .c-amb { color: #E59A38; }
+  .code-block .c-grn { color: #5CE08A; }
+  .code-block .c-red { color: #EA6B63; }
+
+  /* Stat boxes */
+  .stat-row {
+    display: flex;
+    gap: 12px;
+  }
+
+  .stat-box {
+    flex: 1;
+    background: rgba(21, 18, 15, 0.85);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px 12px;
+  }
+
+  .stat-val {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--amber);
+    line-height: 1.1;
+  }
+
+  .stat-val.green { color: var(--radio-green); }
+
+  .stat-lbl {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--paper-dim);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  /* SLIDE 1 — Title */
+  .title-slide {
+    padding: 0;
+  }
+
+  .title-bg {
+    position: absolute;
+    inset: 0;
+    background: url('assets/shot_game_hq.png') center center / cover no-repeat;
+    opacity: 0.62;
+    z-index: 0;
+  }
+
+  .title-grad {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, rgba(18, 15, 12, 0.94) 0%, rgba(18, 15, 12, 0.80) 48%, rgba(18, 15, 12, 0.22) 100%),
+      linear-gradient(180deg, rgba(18, 15, 12, 0.35) 0%, rgba(18, 15, 12, 0.82) 100%);
+    z-index: 0;
+  }
+
+  .title-content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    padding: 46px 56px 38px 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .title-badge-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .title-main {
+    max-width: 780px;
+  }
+
+  .title-kicker {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 14px;
+  }
+
+  .title-h1 {
+    font-family: var(--font-mono);
+    font-size: 58px;
+    font-weight: 700;
+    line-height: 1.04;
+    color: var(--paper);
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.8);
+  }
+
+  .title-sub {
+    font-size: 19px;
+    line-height: 1.45;
+    color: var(--paper-dim);
+    max-width: 660px;
+    margin-bottom: 26px;
+  }
+
+  .title-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+  }
+
+  .meta-item .meta-k {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--paper-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .meta-item .meta-v {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--paper);
+  }
+
+  .meta-item .meta-v.amber { color: var(--amber); }
+  .meta-item .meta-v.green { color: var(--radio-green); }
+
+  /* SLIDE 2 — TOC */
+  .toc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 20px;
+    margin-top: 4px;
+  }
+
+  .toc-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--bg-card-soft);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 13px 16px;
+    transition: border-color 0.2s;
+  }
+
+  .toc-link.highlight {
+    border-color: rgba(229, 154, 56, 0.48);
+    background: rgba(229, 154, 56, 0.08);
+  }
+
+  .toc-num {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--amber);
+    min-width: 34px;
+  }
+
+  .toc-text-title {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--paper);
+    margin-bottom: 2px;
+  }
+
+  .toc-text-sub {
+    font-size: 12px;
+    color: var(--paper-dim);
+  }
+
+  /* Tables */
+  table.tech-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+
+  table.tech-table th {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--amber);
+    text-align: left;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(229, 154, 56, 0.08);
+  }
+
+  table.tech-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--paper);
+    vertical-align: top;
+    line-height: 1.35;
+  }
+
+  /* 4-act cards */
+  .act-card {
+    background: var(--bg-card-soft);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 14px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+  }
+
+  .act-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: var(--bg-dark);
+    background: var(--amber);
+    padding: 2px 8px;
+    border-radius: 2px;
+    align-self: flex-start;
+  }
+
+  .act-card.act-red .act-num {
+    background: var(--alert-red);
+    color: #FFF4EC;
+  }
+
+  .act-card.act-green .act-num {
+    background: var(--radio-green);
+  }
+
+  .act-title {
+    font-family: var(--font-mono);
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--paper);
+  }
+
+  .quote-box {
+    background: #E8DEC8;
+    color: #1D1814;
+    border-left: 4px solid var(--amber);
+    padding: 8px 11px;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.38;
+  }
+
+  /* Pipeline strip */
+  .exec-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .exec-node {
+    background: #1B1612;
+    border: 1px solid rgba(92, 224, 138, 0.32);
+    border-radius: 5px;
+    padding: 8px 10px;
+  }
+
+  .exec-order {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--radio-green);
+    font-weight: 700;
+  }
+
+  .exec-name {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--paper);
+    font-weight: 700;
+    margin: 2px 0;
+  }
+
+  .exec-desc {
+    font-size: 11px;
+    color: var(--paper-dim);
+    line-height: 1.28;
+  }
+
+  /* Link blocks on slide 12 */
+  .link-card {
+    background: var(--bg-card-soft);
+    border: 1px solid rgba(229, 154, 56, 0.45);
+    border-radius: 8px;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .link-card.green-border {
+    border-color: rgba(92, 224, 138, 0.45);
+  }
+
+  .link-url {
+    font-family: var(--font-mono);
+    font-size: 14.5px;
+    color: var(--radio-green);
+    background: #100E0C;
+    border: 1px solid rgba(92, 224, 138, 0.30);
+    padding: 10px 14px;
+    border-radius: 5px;
+    word-break: break-all;
+  }
+
+  .link-url.amber-url {
+    color: var(--amber);
+    border-color: rgba(229, 154, 56, 0.35);
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== SLIDE 1: TITLE ==================== -->
+<section class="slide title-slide" id="slide-1">
+  <div class="title-bg"></div>
+  <div class="title-grad"></div>
+  <div class="title-content">
+    <div class="title-badge-row">
+      <span class="section-tag">НТО 2026 / 2027 · РАЗРАБОТКА КОМПЬЮТЕРНЫХ ИГР</span>
+      <span class="pill green">ПОЗЫВНОЙ УЗЛА: «МАЯК» · КРУТОЯР</span>
+    </div>
+
+    <div class="title-main">
+      <div class="title-kicker">БЛОК ПРОГРАММИРОВАНИЯ · ПРОДВИНУТЫЙ УРОВЕНЬ</div>
+      <h1 class="title-h1">ПОСЛЕДНЯЯ ЛИНИЯ</h1>
+      <p class="title-sub">
+        Диегетический триллер-симулятор фронтового узла связи от первого лица:
+        событийная маршрутизация звонков, 3 ночи расследований, аналитическая 2-bone IK рук
+        и процедурный радиоэфир.
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <span class="pill">Data-Driven ScriptableObjects</span>
+        <span class="pill green">Analytical 2-Bone IK + SmoothDamp</span>
+        <span class="pill">PBD Verlet 3D-шнуры</span>
+        <span class="pill red">8 StoryFlags · 6 концовок</span>
+      </div>
+    </div>
+
+    <div class="title-meta-grid">
+      <div class="meta-item">
+        <div class="meta-k">Игровой движок</div>
+        <div class="meta-v amber">Unity 6000.5.9f1</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-k">Уровень реализации</div>
+        <div class="meta-v green">Продвинутый (Ур. 3)</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-k">Кодовая база</div>
+        <div class="meta-v">45 C#-скриптов</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-k">Контент-пайплайн</div>
+        <div class="meta-v">28 звонков · 359 реплик</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 2: INTERACTIVE TOC ==================== -->
+<section class="slide" id="slide-2">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag">НАВИГАЦИЯ</span>
+      <h2 class="slide-title">Интерактивное оглавление</h2>
+    </div>
+    <div class="header-right">
+      <span class="pill green">Кликабельные PDF-якоря</span>
+      <span class="slide-num">02 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body">
+    <p class="muted" style="margin-bottom: 12px;">
+      Нажмите на любой раздел для мгновенного перехода к соответствующему слайду презентации.
+      На каждом рабочем слайде доступна кнопка <code>↑ ОГЛАВЛЕНИЕ</code> в правом верхнем углу.
+    </p>
+    <div class="toc-grid">
+      <a class="toc-link" href="#slide-3">
+        <div class="toc-num">03</div>
+        <div>
+          <div class="toc-text-title">Выбор уровня реализации</div>
+          <div class="toc-text-sub">Продвинутый уровень, концепция «Последней линии» и ключевые инженерные задачи</div>
+        </div>
+      </a>
+      <a class="toc-link highlight" href="#slide-4">
+        <div class="toc-num">04</div>
+        <div>
+          <div class="toc-text-title">Масштабируемость модулей ★</div>
+          <div class="toc-text-sub">Векторная SVG-архитектура ядра и добавление звонков без правки кода</div>
+        </div>
+      </a>
+      <a class="toc-link highlight" href="#slide-5">
+        <div class="toc-num">05</div>
+        <div>
+          <div class="toc-text-title">Внешняя настройка ★</div>
+          <div class="toc-text-sub">Inspector-профили, Resources/Voice/{lineId} и манифест озвучки (359 строк)</div>
+        </div>
+      </a>
+      <a class="toc-link" href="#slide-6">
+        <div class="toc-num">06</div>
+        <div>
+          <div class="toc-text-title">Gameplay Loop</div>
+          <div class="toc-text-sub">Цикл смены: вызов → коммутация → проверка улик → решение → флаги → эфир</div>
+        </div>
+      </a>
+      <a class="toc-link" href="#slide-7">
+        <div class="toc-num">07</div>
+        <div>
+          <div class="toc-text-title">Демонстрация механики (Игровой процесс)</div>
+          <div class="toc-text-sub">Взаимодействие с 3D-столом без плоского HUD: коммутатор, книга, радио, письмо</div>
+        </div>
+      </a>
+      <a class="toc-link" href="#slide-8">
+        <div class="toc-num">08</div>
+        <div>
+          <div class="toc-text-title">Трагедия в 4 актах</div>
+          <div class="toc-text-sub">Разбор игрового кейса: ловушка «Скворца» (Звонки 2.8 → 2.9) и цена ошибки</div>
+        </div>
+      </a>
+      <a class="toc-link" href="#slide-9">
+        <div class="toc-num">09</div>
+        <div>
+          <div class="toc-text-title">Вводные механики и система проверок</div>
+          <div class="toc-text-sub">3 слоя верификации абонентов, 8 StoryFlags и дерево 6 концовок («2 из 3»)</div>
+        </div>
+      </a>
+      <a class="toc-link" href="#slide-10">
+        <div class="toc-num">10</div>
+        <div>
+          <div class="toc-text-title">Демонстрация 1 — Процедурные руки и физика</div>
+          <div class="toc-text-sub">2-bone IK + SmoothDamp, пресеты пальцев, карандаш, 4-сегментное письмо и PBD-шнуры</div>
+        </div>
+      </a>
+      <a class="toc-link" href="#slide-11">
+        <div class="toc-num">11</div>
+        <div>
+          <div class="toc-text-title">Демонстрация 2 — Аудиосистема и радиосвязь</div>
+          <div class="toc-text-sub">RadioSignalMixer, синхронизация субтитров с clip.length и процедурный DSP-синтез</div>
+        </div>
+      </a>
+      <a class="toc-link" href="#slide-12">
+        <div class="toc-num">12</div>
+        <div>
+          <div class="toc-text-title">Видео-отчёт и репозиторий</div>
+          <div class="toc-text-sub">Ссылки на GitHub, видео-демонстрацию и итоговые метрики проекта</div>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ПОСЛЕДНЯЯ ЛИНИЯ · БЛОК ПРОГРАММИРОВАНИЯ</div>
+    <div>UNITY 6000.5.9f1 · НТО 2026/2027</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 3: LEVEL & OVERVIEW ==================== -->
+<section class="slide" id="slide-3">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag green">УРОВЕНЬ 3</span>
+      <h2 class="slide-title">Выбор уровня реализации — Продвинутый</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">03 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body">
+    <div class="grid-2-wide">
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card amber">
+          <div class="card-title">Почему выбран Продвинутый уровень</div>
+          <p class="lead" style="margin-bottom:10px;">
+            Проект <strong>«Последняя линия»</strong> реализует полный вертикальный срез из 3 ночей дежурства
+            (28 сюжетных звонков, 6 концовок) поверх модульной событийной архитектуры с data-driven настройкой
+            и тактильным диегетическим 3D-взаимодействием.
+          </p>
+          <ul class="clean">
+            <li><strong>Масштабируемость модулей:</strong> все звонки, смены, условия и ветвления вынесены в <code>ScriptableObject</code> (<code>CallScenarioAsset</code>, <code>NightScheduleAsset</code>) без правок ядра.</li>
+            <li><strong>Внешняя настройка:</strong> Inspector-профили IK/физики/таймеров + автоподгрузка озвучки из <code>Resources/Voice/{lineId}</code> и экспорт <code>voice_lines_manifest.txt</code>.</li>
+            <li><strong>Собственная кинематика и физика:</strong> аналитический 2-bone IK + <code>SmoothDamp</code>, 5 пресетов пальцев, 15-фазная FSM складывания письма, PBD Verlet 3D-шнуры.</li>
+            <li><strong>Процедурный аудиопайплайн:</strong> 17+ генераторов SFX, 19 профилей фона линий, динамическая радио-фильтрация и синхронизация субтитров под <code>AudioClip.length</code>.</li>
+          </ul>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-box">
+            <div class="stat-val">3 ночи</div>
+            <div class="stat-lbl">1–3 параллельных линии</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val green">8 флагов</div>
+            <div class="stat-lbl">StoryFlags + чекпоинты</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val">6 финалов</div>
+            <div class="stat-lbl">5 основных + «Адрес»</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val green">0 HUD</div>
+            <div class="stat-lbl">Диегетический 3D-стол</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="shot-frame" style="flex:1;">
+          <img src="assets/shot_game_hq.png" alt="Общий вид рабочего стола в Ночи 1">
+          <div class="shot-caption">
+            <span class="tag">НОЧЬ 1 · 23:40</span>
+            <span>Рабочее место связиста («Маяк», Unity 6)</span>
+          </div>
+        </div>
+        <div class="card green" style="padding:12px 15px;">
+          <div class="card-title" style="margin-bottom:5px;">Ключевая инженерная цель</div>
+          <p class="muted">
+            Игрок проверяет подлинность абонентов в эфире, переключая физические шнуры, сверяя пароли в журнале,
+            крутя ручку рации и записывая улики карандашом. Код гарантирует отсутствие софтлоков,
+            детерминированный порядок <code>LateUpdate</code> и 0 GC-аллокаций в физике шнуров.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ВЫБОР УРОВНЯ РЕАЛИЗАЦИИ · ПРОДВИНУТЫЙ</div>
+    <div>Assets/Scripts/StoryCore · Switchboard · IK</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 4: MODULE SCALABILITY ==================== -->
+<section class="slide" id="slide-4">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag">ПРОДВИНУТЫЙ УРОВЕНЬ</span>
+      <h2 class="slide-title">Масштабируемость модулей и событийная архитектура</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">04 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body" style="gap:14px;">
+    <!-- SVG Architecture Diagram -->
+    <div class="card" style="padding:12px 14px; flex:1.18;">
+      <svg viewBox="0 0 1160 315" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrAmb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#E59A38"/>
+          </marker>
+          <marker id="arrGrn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5CE08A"/>
+          </marker>
+          <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#EA6B63"/>
+          </marker>
+        </defs>
+
+        <!-- Layer 1: Data Assets (Top) -->
+        <rect x="20" y="10" width="330" height="66" rx="6" fill="#241E19" stroke="#5CE08A" stroke-width="1.6"/>
+        <text x="36" y="33" fill="#5CE08A" font-family="Consolas,monospace" font-size="13" font-weight="700">DATA LAYER (ScriptableObjects)</text>
+        <text x="36" y="52" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">NightScheduleAsset (3) → CallScenarioAsset (28)</text>
+        <text x="36" y="67" fill="#BFB39A" font-family="Consolas,monospace" font-size="10.5">nodes[], choices[], waitAction, roomEffect, lineId</text>
+
+        <!-- Layer 2: Central Orchestrator -->
+        <rect x="415" y="10" width="330" height="66" rx="6" fill="#2A2118" stroke="#E59A38" stroke-width="2"/>
+        <text x="431" y="33" fill="#E59A38" font-family="Consolas,monospace" font-size="13.5" font-weight="700">NightSessionManager</text>
+        <text x="431" y="52" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">Очереди 1–3 линий, часы, смены, переходы, финалы</text>
+        <text x="431" y="67" fill="#BFB39A" font-family="Consolas,monospace" font-size="10.5">OnNightStarted · OnNightCompleted · OnEndingTriggered</text>
+
+        <!-- Layer 3: StoryFlagsState -->
+        <rect x="810" y="10" width="330" height="66" rx="6" fill="#281A18" stroke="#EA6B63" stroke-width="1.6"/>
+        <text x="826" y="33" fill="#EA6B63" font-family="Consolas,monospace" font-size="13.5" font-weight="700">StoryFlagsState (Single Source)</text>
+        <text x="826" y="52" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">8 StoryFlags + RecordedKeywords + JSON Checkpoints</text>
+        <text x="826" y="67" fill="#BFB39A" font-family="Consolas,monospace" font-size="10">OnFlagChanged · OnKeywordRecorded · 2-of-3 Rule</text>
+
+        <!-- Middle Row: Switchboard, DialogueRunner, Room & UI -->
+        <rect x="20" y="124" width="330" height="76" rx="6" fill="#1F1A15" stroke="#E59A38" stroke-width="1.4"/>
+        <text x="36" y="147" fill="#E59A38" font-family="Consolas,monospace" font-size="13" font-weight="700">SwitchboardLineRouter + Interactor</text>
+        <text x="36" y="166" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">10 портов (SubscriberId 1..10), таймеры терпения,</text>
+        <text x="36" y="182" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">лампы PortIndicator, 2 шнура PBD Verlet</text>
+        <text x="36" y="195" fill="#5CE08A" font-family="Consolas,monospace" font-size="10">OnIncomingCallAnswered · OnNonRingingPortConnected</text>
+
+        <rect x="415" y="124" width="330" height="76" rx="6" fill="#1F1A15" stroke="#E59A38" stroke-width="1.8"/>
+        <text x="431" y="147" fill="#E59A38" font-family="Consolas,monospace" font-size="13" font-weight="700">DialogueRunner (Graph FSM)</text>
+        <text x="431" y="166" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">Исполняет граф узлов, пауза при выдёргивании,</text>
+        <text x="431" y="182" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">10 типов DialogueWaitAction, экспорт манифеста</text>
+        <text x="431" y="195" fill="#5CE08A" font-family="Consolas,monospace" font-size="10">OnCallFinished · OnEndingRequested · ResolveVoiceClip()</text>
+
+        <rect x="810" y="124" width="330" height="76" rx="6" fill="#1F1A15" stroke="#BFB39A" stroke-width="1.2"/>
+        <text x="826" y="147" fill="#E8DEC8" font-family="Consolas,monospace" font-size="13" font-weight="700">Diegetic World &amp; Atmosphere</text>
+        <text x="826" y="166" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">RoomAtmosphereController (17 RoomEventEffect),</text>
+        <text x="826" y="182" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">LogbookSpreadController, DeskClock, EndingUI</text>
+        <text x="826" y="195" fill="#E59A38" font-family="Consolas,monospace" font-size="10">GameplayInputGate (централизованная блокировка ввода)</text>
+
+        <!-- Bottom Row: IK & Audio -->
+        <rect x="20" y="238" width="540" height="66" rx="6" fill="#1A1F1B" stroke="#5CE08A" stroke-width="1.4"/>
+        <text x="36" y="261" fill="#5CE08A" font-family="Consolas,monospace" font-size="13" font-weight="700">КИНЕМАТИКА РУК И ПРЕДМЕТОВ (ExecutionOrder 0→10→20→30→40)</text>
+        <text x="36" y="280" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">BookHandsIKController → SimpleHandIK (2-Bone + SmoothDamp) → ProceduralFingerGrip</text>
+        <text x="36" y="296" fill="#BFB39A" font-family="Consolas,monospace" font-size="10.5">LetterInteraction (15 states) · LogbookPencilAnimator · SwitchboardCordPhysics</text>
+
+        <rect x="600" y="238" width="540" height="66" rx="6" fill="#1A1F1B" stroke="#5CE08A" stroke-width="1.4"/>
+        <text x="616" y="261" fill="#5CE08A" font-family="Consolas,monospace" font-size="13" font-weight="700">АУДИОСИСТЕМА И РАДИОЭФИР</text>
+        <text x="616" y="280" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">RadioSignalMixer (LowPass + помехи) ↔ RadioTunerController ↔ SubtitleDialogueUI</text>
+        <text x="616" y="296" fill="#BFB39A" font-family="Consolas,monospace" font-size="10.5">ProceduralRadioAudio (17 SFX + 19 Ambient Profiles) · Resources/Voice/{lineId}</text>
+
+        <!-- Arrows -->
+        <line x1="350" y1="43" x2="411" y2="43" stroke="#5CE08A" stroke-width="1.8" marker-end="url(#arrGrn)"/>
+        <line x1="745" y1="43" x2="806" y2="43" stroke="#EA6B63" stroke-width="1.8" marker-end="url(#arrRed)" marker-start="url(#arrRed)"/>
+        <line x1="580" y1="76" x2="580" y2="120" stroke="#E59A38" stroke-width="1.8" marker-end="url(#arrAmb)" marker-start="url(#arrAmb)"/>
+        <line x1="350" y1="162" x2="411" y2="162" stroke="#E59A38" stroke-width="1.8" marker-end="url(#arrAmb)" marker-start="url(#arrAmb)"/>
+        <line x1="745" y1="162" x2="806" y2="162" stroke="#E59A38" stroke-width="1.8" marker-end="url(#arrAmb)"/>
+        <path d="M 185 124 L 185 96 L 460 96 L 460 76" fill="none" stroke="#E59A38" stroke-width="1.5" marker-end="url(#arrAmb)" marker-start="url(#arrAmb)"/>
+        <path d="M 975 76 L 975 120" fill="none" stroke="#EA6B63" stroke-width="1.5" marker-end="url(#arrRed)"/>
+        <line x1="185" y1="200" x2="185" y2="234" stroke="#5CE08A" stroke-width="1.5" marker-end="url(#arrGrn)"/>
+        <line x1="650" y1="200" x2="650" y2="234" stroke="#5CE08A" stroke-width="1.5" marker-end="url(#arrGrn)"/>
+        <line x1="940" y1="200" x2="940" y2="234" stroke="#5CE08A" stroke-width="1.5" marker-end="url(#arrGrn)"/>
+      </svg>
+    </div>
+
+    <!-- Bottom 3 scalability cards -->
+    <div class="grid-3">
+      <div class="card green" style="padding:12px 14px;">
+        <div class="card-title">Новый звонок без правки ядра</div>
+        <p class="muted">
+          ПКМ → <code>Create / Last Signal / Call Scenario</code>: задаются порт <code>SubscriberId</code>,
+          граф узлов <code>DialogueNodeData</code>, условия по флагам/словам, фон линии и эффекты комнаты — затем ассет добавляется в список <code>NightScheduleAsset.calls</code>.
+        </p>
+      </div>
+      <div class="card amber" style="padding:12px 14px;">
+        <div class="card-title">Слабая связанность через события</div>
+        <p class="muted">
+          Физика коммутатора (<code>SwitchboardInteractor</code>) знает только о <code>portId</code> и шлёт
+          <code>OnPortConnected</code> / <code>OnPortDisconnected</code>. Маршрутизатор, диалоги, журнал и IK
+          подписываются на события независимо.
+        </p>
+      </div>
+      <div class="card red" style="padding:12px 14px;">
+        <div class="card-title">Генераторы сценариев в Editor</div>
+        <p class="muted">
+          Три билдера <code>Night1/2/3ScenarioBuilder.cs</code> (3700+ строк) программно собирают и валидируют
+          все 28 ассетов звонков и 3 расписания ночей, исключая ручные опечатки в ID узлов и флагов.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>МАСШТАБИРУЕМОСТЬ МОДУЛЕЙ · СОБЫТИЙНОЕ ЯДРО</div>
+    <div>0 циклических зависимостей · ScriptableObject Pipeline</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 5: EXTERNAL CONFIGURATION ==================== -->
+<section class="slide" id="slide-5">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag">ПРОДВИНУТЫЙ УРОВЕНЬ</span>
+      <h2 class="slide-title">Внешняя настройка и контент-пайплайн без пересборки</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">05 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body">
+    <div class="grid-2">
+      <!-- Left: Inspector profiles table -->
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card amber" style="flex:1;">
+          <div class="card-title">Параметризация через Inspector-профили</div>
+          <table class="tech-table">
+            <thead>
+              <tr>
+                <th>Модуль</th>
+                <th>Настраиваемые параметры</th>
+                <th>Эффект без кода</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>NightScheduleAsset</code></td>
+                <td><code>defaultPatienceSeconds</code> (0 / 30 / 15с), <code>maxSimultaneousIncomingLines</code> (1–3), темп часов</td>
+                <td>Балансировка сложности и стресса каждой из 3 ночей</td>
+              </tr>
+              <tr>
+                <td><code>CallScenarioAsset</code></td>
+                <td><code>targetRadioFrequency01</code>, <code>radioTuningTolerance</code>, <code>pauseAndResumeOnDisconnect</code></td>
+                <td>Точность настройки рации и поведение при обрыве линии</td>
+              </tr>
+              <tr>
+                <td><code>SimpleHandIK</code></td>
+                <td><code>positionSmoothTime</code> (0.16с), <code>weightSmoothTime</code> (0.26с), <code>maxStretchFactor</code> (1.18)</td>
+                <td>«Увесистость» и плавность рук в стиле Metro</td>
+              </tr>
+              <tr>
+                <td><code>LetterInteraction</code></td>
+                <td>Единый <code>animSpeedMultiplier</code> (0.3–2.5×), 12 таймингов фаз, углы петель <code>-178°</code></td>
+                <td>Масштабирование темпа всей 15-фазной катсцены письма</td>
+              </tr>
+              <tr>
+                <td><code>RadioSignalMixer</code></td>
+                <td><code>minCutoffHzOffFreq</code> (580 Гц), <code>maxCutoffHzOnFreq</code> (4200 Гц), громкость помех</td>
+                <td>Разборчивость речи на расстроенной частоте</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right: Voice external pipeline + manifest -->
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card green">
+          <div class="card-title">Внешняя подмена озвучки: Resources/Voice/{lineId}</div>
+          <ul class="clean green" style="margin-bottom:10px;">
+            <li>Каждая реплика имеет предсказуемый ключ <code>{callId}_{index:00}_{speaker}</code> (например, <code>1.1_01_demin</code>, <code>2.9_04_zima</code>).</li>
+            <li>Приоритет загрузки в <code>DialogueRunner.ResolveVoiceClip()</code>:
+              <strong>1)</strong> явный <code>voiceClip</code> в ассете →
+              <strong>2)</strong> автоподгрузка <code>Resources.Load&lt;AudioClip&gt;("Voice/" + lineId)</code> →
+              <strong>3)</strong> фоллбэк по скорости чтения (<code>44 симв/с</code>).</li>
+            <li>Чтобы озвучить или переозвучить всю игру, достаточно положить <code>.wav/.ogg</code> файлы в папку <code>Assets/Resources/Voice/</code> без правок сцен и ассетов.</li>
+          </ul>
+          <div class="code-block"><span class="c-dim"># UnityProject/voice_lines_manifest.txt (автогенерация: 359 строк)</span>
+<span class="c-dim"># Format: lineId | speaker | text</span>
+<span class="c-amb">=== 1.1. «Берёза» вызывает «Маяк». Книга и пароль (Night 1) ===</span>
+<span class="c-grn">1.1_01_demin</span> | ДЁМИН («Берёза») | Маяк, Маяк, я Берёза. Как слышно?
+<span class="c-grn">1.1_02_larin</span> | ЛАРИН («Маяк»)   | Маяк слушает.
+<span class="c-grn">2.8_01_skvorets</span> | СКВОРЕЦ       | Маяк, Маяк, я Скворец! Жатва.</div>
+        </div>
+
+        <div class="card" style="padding:12px 15px;">
+          <div class="card-title">Инструменты отладки и тестирования</div>
+          <p class="muted">
+            <code>Night1DebugHelper</code> и <code>[ContextMenu]</code> в <code>NightSessionManager</code> / <code>StoryFlagsState</code>
+            позволяют за 1 клик экспортировать <code>voice_lines_manifest.txt</code>, перепрыгнуть на любой звонок любой ночи
+            (<code>DebugJumpToCall</code>) и переключить любой из 8 сюжетных флагов прямо в Inspector.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ВНЕШНЯЯ НАСТРОЙКА · DATA-DRIVEN КОНТЕНТ</div>
+    <div>ContextMenu ExportVoiceScriptList · PlayerPrefs JSON Checkpoints</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 6: GAMEPLAY LOOP ==================== -->
+<section class="slide" id="slide-6">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag">ИГРОВОЙ ЦИКЛ</span>
+      <h2 class="slide-title">Gameplay Loop — Дежурство на узле связи «Маяк»</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">06 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body" style="gap:14px;">
+    <!-- Main cyclic SVG -->
+    <div class="card" style="padding:10px 14px; flex:1.25;">
+      <svg viewBox="0 0 1160 330" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="loopAmb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#E59A38"/>
+          </marker>
+          <marker id="loopGrn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5CE08A"/>
+          </marker>
+          <marker id="loopRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#EA6B63"/>
+          </marker>
+        </defs>
+
+        <!-- Center ring label -->
+        <ellipse cx="580" cy="165" rx="155" ry="62" fill="#1B1612" stroke="rgba(229,154,56,0.38)" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="580" y="152" text-anchor="middle" fill="#E59A38" font-family="Consolas,monospace" font-size="14" font-weight="700">ЦИКЛ 1 ЗВОНКА</text>
+        <text x="580" y="172" text-anchor="middle" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">Ночь 1: 1 линия (обучение)</text>
+        <text x="580" y="189" text-anchor="middle" fill="#5CE08A" font-family="Segoe UI,Arial" font-size="11.5">Ночь 2–3: до 3 линий + таймер</text>
+
+        <!-- Step 1: Top-Left -->
+        <rect x="40" y="20" width="305" height="92" rx="7" fill="#241E19" stroke="#E59A38" stroke-width="1.8"/>
+        <text x="56" y="42" fill="#E59A38" font-family="Consolas,monospace" font-size="12" font-weight="700">01 · ВХОДЯЩИЙ ВЫЗОВ</text>
+        <text x="56" y="62" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12.5">Мигает лампа PortIndicator + щелчок реле.</text>
+        <text x="56" y="79" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">В Ночах 2–3 тикает таймер терпения</text>
+        <text x="56" y="95" fill="#BFB39A" font-family="Consolas,monospace" font-size="10.5">(30с / 15с) и мигают до 3 линий сразу.</text>
+
+        <!-- Step 2: Top-Right -->
+        <rect x="815" y="20" width="305" height="92" rx="7" fill="#241E19" stroke="#E59A38" stroke-width="1.8"/>
+        <text x="831" y="42" fill="#E59A38" font-family="Consolas,monospace" font-size="12" font-weight="700">02 · КОММУТАЦИЯ ШНУРА</text>
+        <text x="831" y="62" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12.5">Игрок берёт 3D-штекер и втыкает в порт.</text>
+        <text x="831" y="79" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">На общей частоте — подстраивает ручку</text>
+        <text x="831" y="95" fill="#5CE08A" font-family="Consolas,monospace" font-size="10.5">радиоприёмника до чистого сигнала.</text>
+
+        <!-- Step 3: Mid-Right -->
+        <rect x="815" y="136" width="305" height="82" rx="7" fill="#1B221D" stroke="#5CE08A" stroke-width="1.8"/>
+        <text x="831" y="158" fill="#5CE08A" font-family="Consolas,monospace" font-size="12" font-weight="700">03 · ПРОВЕРКА УЛИК НА СТОЛЕ</text>
+        <text x="831" y="178" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">Книга паролей, карта квадратов, письмо,</text>
+        <text x="831" y="195" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">клик по [уликам] в субтитрах → запись карандашом.</text>
+
+        <!-- Step 4: Bottom-Right -->
+        <rect x="815" y="236" width="305" height="78" rx="7" fill="#241E19" stroke="#E59A38" stroke-width="1.8"/>
+        <text x="831" y="258" fill="#E59A38" font-family="Consolas,monospace" font-size="12" font-weight="700">04 · РЕШЕНИЕ И ДЕЙСТВИЕ</text>
+        <text x="831" y="278" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">Выбор реплики, переадресация 2-м шнуром,</text>
+        <text x="831" y="295" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">сборка арт-корректировки или сброс линии.</text>
+
+        <!-- Step 5: Bottom-Left -->
+        <rect x="40" y="236" width="305" height="78" rx="7" fill="#2A1B19" stroke="#EA6B63" stroke-width="1.8"/>
+        <text x="56" y="258" fill="#EA6B63" font-family="Consolas,monospace" font-size="12" font-weight="700">05 · ОБНОВЛЕНИЕ 8 STORYFLAGS</text>
+        <text x="56" y="278" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">Запись в StoryFlagsState + заметки в журнал.</text>
+        <text x="56" y="295" fill="#BFB39A" font-family="Consolas,monospace" font-size="10.5">TopolSaved · TanksDestroyed · AddressNotRevealed…</text>
+
+        <!-- Step 6: Mid-Left -->
+        <rect x="40" y="136" width="305" height="82" rx="7" fill="#241E19" stroke="#BFB39A" stroke-width="1.5"/>
+        <text x="56" y="158" fill="#E8DEC8" font-family="Consolas,monospace" font-size="12" font-weight="700">06 · ПОСЛЕДСТВИЯ В ЭФИРЕ И ПОДВАЛЕ</text>
+        <text x="56" y="178" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="12">Обстрелы, смена света, новые ветки звонков,</text>
+        <text x="56" y="195" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">чекпоинт смены или выход на 1 из 6 концовок.</text>
+
+        <!-- Connecting arrows -->
+        <line x1="345" y1="64" x2="808" y2="64" stroke="#E59A38" stroke-width="2" marker-end="url(#loopAmb)"/>
+        <line x1="968" y1="112" x2="968" y2="130" stroke="#5CE08A" stroke-width="2" marker-end="url(#loopGrn)"/>
+        <line x1="968" y1="218" x2="968" y2="230" stroke="#E59A38" stroke-width="2" marker-end="url(#loopAmb)"/>
+        <line x1="815" y1="275" x2="352" y2="275" stroke="#EA6B63" stroke-width="2" marker-end="url(#loopRed)"/>
+        <line x1="192" y1="236" x2="192" y2="224" stroke="#EA6B63" stroke-width="2" marker-end="url(#loopRed)"/>
+        <line x1="192" y1="136" x2="192" y2="118" stroke="#E59A38" stroke-width="2" marker-end="url(#loopAmb)"/>
+      </svg>
+    </div>
+
+    <!-- Escalation strip -->
+    <div class="grid-3">
+      <div class="card amber" style="padding:11px 14px;">
+        <div class="card-title">Ночь 1 · «Тихий эфир» (6 звонков)</div>
+        <p class="muted">1 линия, без таймера. Онбординг механик через живую работу: книга, 2-й шнур, запись улик, обрыв «Берёзы».</p>
+      </div>
+      <div class="card green" style="padding:11px 14px;">
+        <div class="card-title">Ночь 2 · «Чужие голоса» (13 звонков)</div>
+        <p class="muted">До 2 линий, таймер 30с. Радиоподстройка, окна выбора исходящих (<code>WaitOutgoingPortChoice</code>), диверсанты «Зима» и «Скворец».</p>
+      </div>
+      <div class="card red" style="padding:11px 14px;">
+        <div class="card-title">Ночь 3 · «Последняя линия» (9 звонков)</div>
+        <p class="muted">До 3 линий, таймер 15с. Резервные пароли, обстрел 04:36 с красным светом и поломкой ламп, 20с таймер финала.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>GAMEPLAY LOOP · ЭСКАЛАЦИЯ ОТ НОЧИ 1 К НОЧИ 3</div>
+    <div>10 типов DialogueWaitAction · Защита от софтлоков (isStoryCritical)</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 7: MECHANICS DEMO (GAMEPLAY) ==================== -->
+<section class="slide" id="slide-7">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag">ДЕМОНСТРАЦИЯ МЕХАНИКИ</span>
+      <h2 class="slide-title">Игровой процесс: 3D-стол без плоского HUD</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">07 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body">
+    <div class="grid-2" style="gap:16px;">
+      <!-- Left: 3 real screenshots grid -->
+      <div style="display:grid; grid-template-rows: 1.05fr 0.95fr; gap:12px;">
+        <div class="shot-frame">
+          <img src="assets/shot_switchboard_closeup.png" alt="Коммутатор крупным планом">
+          <div class="shot-caption">
+            <span class="tag">КОММУТАТОР · 10 ПОРТОВ</span>
+            <span>Лампы PortIndicator + 2 шнура PBD</span>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+          <div class="shot-frame">
+            <img src="assets/shot_hands_book_closeup.png" alt="Книга и руки">
+            <div class="shot-caption">
+              <span class="tag">ЖУРНАЛ И КАРАНДАШ</span>
+              <span>IK рук + записи</span>
+            </div>
+          </div>
+          <div class="shot-frame">
+            <img src="assets/shot_radio_closeup.png" alt="Радио и часы">
+            <div class="shot-caption">
+              <span class="tag">РАЦИЯ И ЧАСЫ</span>
+              <span>Зелёная шкала</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: 5 diegetic instruments breakdown -->
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="card amber" style="padding:11px 14px;">
+          <div class="card-title" style="margin-bottom:4px;">1. Коммутатор (SwitchboardInteractor + LineRouter)</div>
+          <p class="muted">10 гнёзд (<code>Берёза</code>…<code>Якорь</code> + <code>Общая частота</code>), 2 физических штекера для ответа, удержания и соединения двух абонентов (patch). Выдёргивание ставит реплику на паузу или считается отказом.</p>
+        </div>
+        <div class="card green" style="padding:11px 14px;">
+          <div class="card-title" style="margin-bottom:4px;">2. Книга связиста (BookInspect + LogbookSpreadController)</div>
+          <p class="muted">Поднимается двумя руками к камере, перелистывается по дуге нижней трети. Содержит таблицу абонентов, пароли суток, резервный конверт и динамический список улик, записываемых карандашом.</p>
+        </div>
+        <div class="card" style="padding:11px 14px;">
+          <div class="card-title" style="margin-bottom:4px;">3. Радиоприёмник (RadioTunerController + SignalMixer)</div>
+          <p class="muted">Физическая крутилка частоты с ограниченным наклоном кисти (<code>±20°</code>) и зелёной шкалой. Для звонков на общей частоте игрок сам ищет волну на слух сквозь статику.</p>
+        </div>
+        <div class="card" style="padding:11px 14px;">
+          <div class="card-title" style="margin-bottom:4px;">4. Карта участка и письмо (MapCameraFocus + LetterInteraction)</div>
+          <p class="muted">Фокус камеры на настенную карту квадратов (<code>16-Б</code>, <code>18-В</code>, <code>12-Б</code>) для проверки координат и физическое 4-сегментное письмо, которое руки берут и разворачивают перед глазами.</p>
+        </div>
+        <div class="card red" style="padding:11px 14px;">
+          <div class="card-title" style="margin-bottom:4px;">5. Наушники (HeadphonesActionController)</div>
+          <p class="muted">В кульминации Ночи 3 становятся интерактивным выходом из игры: игрок может физически снять наушники и уйти со смены — концовка <code>«Тишина»</code>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ДЕМОНСТРАЦИЯ МЕХАНИКИ · ИГРОК ИГРАЕТ</div>
+    <div>DiegeticCursorController · MeshOutlineHighlighter · SmoothMouseLookCamera</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 8: TRAGEDY IN 4 ACTS ==================== -->
+<section class="slide" id="slide-8">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag red">КЕЙС-РАЗБОР</span>
+      <h2 class="slide-title">Демонстрация работы механики — «Трагедия в 4 актах»</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">08 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body" style="gap:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(201,64,56,0.12); border:1px solid rgba(201,64,56,0.35); border-radius:5px; padding:9px 15px;">
+      <div style="font-family:var(--font-mono); font-size:13px; color:var(--paper);">
+        СЦЕНАРНЫЙ КЕЙС: <strong style="color:var(--amber);">Ловушка лже-гонца «Скворца»</strong> (Ночь 2 · Звонки <code>2.5 → 2.8 → 2.9</code>)
+      </div>
+      <div style="font-family:var(--font-mono); font-size:11.5px; color:#F28B82;">
+        Флаг: StoryFlag.AddressNotRevealed
+      </div>
+    </div>
+
+    <div class="grid-4" style="flex:1;">
+      <!-- Act 1 -->
+      <div class="act-card">
+        <span class="act-num">АКТ I · ВЫЗОВ (02:35)</span>
+        <div class="act-title">Безупречный пароль</div>
+        <div class="quote-box">«Маяк, я Скворец! Гонец от Сокола-два. Жатва.»</div>
+        <ul class="clean">
+          <li><code>Call_2_8_Skvorets_Trap</code> приходит на <code>OpenChannel</code> с чистой линией (<code>requiresRadioTuning = false</code>).</li>
+          <li>Абонент знает секретный позывной гонца (записанный в 2.5) и правильный пароль суток <strong>«Жатва — Полюс»</strong>.</li>
+          <li>Формальная проверка пройдена — игрок расслабляется.</li>
+        </ul>
+      </div>
+
+      <!-- Act 2 -->
+      <div class="act-card act-green">
+        <span class="act-num">АКТ II · УЛИКА</span>
+        <div class="act-title">Логическое противоречие</div>
+        <div class="quote-box">«Указатели посбиты… Скажите, где вы сидите? Квадрат и приметы.»</div>
+        <ul class="clean green">
+          <li>В Звонке <code>2.5</code> штаб («Сокол-2») прямо предупредил: <em>«Маршрут и место назначения ему указаны в штабе»</em>.</li>
+          <li>Улику можно перепроверить в журнале (запись <code>courier_skvorets</code>) и сопоставить с инструкцией секретности.</li>
+          <li>Противник перехватил гонца, узнал пароль, но не знает адрес «Маяка».</li>
+        </ul>
+      </div>
+
+      <!-- Act 3 -->
+      <div class="act-card">
+        <span class="act-num">АКТ III · ВЫБОР</span>
+        <div class="act-title">Развилка в DialogueChoiceData</div>
+        <ul class="clean">
+          <li><strong style="color:#EA6B63;">Вариант А:</strong> «12-Б, подвал почтового отделения» → <code>AddressNotRevealed = false</code>.</li>
+          <li><strong style="color:var(--radio-green);">Вариант Б:</strong> «Адрес не называю, вам он дан в штабе» → <code>AddressNotRevealed = true</code>.</li>
+          <li><strong style="color:var(--amber);">Вариант В:</strong> «Подождите, уточню в штабе» → <code>ReportedSkvoretsToHQ = true</code> (линия обрывается).</li>
+        </ul>
+        <p class="muted" style="margin-top:auto; font-size:11.5px;">При Варианте А цвет имени «Скворца» в субтитрах сменяется на цвет «Зимы» (<code>ZimaColor</code>).</p>
+      </div>
+
+      <!-- Act 4 -->
+      <div class="act-card act-red">
+        <span class="act-num">АКТ IV · ФИНАЛ (02:43)</span>
+        <div class="act-title">Цена одной ошибки</div>
+        <div class="quote-box">«Двенадцать-Б. Подвал почты. Принял.»</div>
+        <ul class="clean red">
+          <li>В Звонке <code>2.9</code> узел <code>n03a_address_ending</code> проверяет <code>conditionForbiddenFlag = AddressNotRevealed</code>.</li>
+          <li>Если адрес назван → запускается <code>triggerAddressEndingClimax</code>: свист ракеты, белая вспышка, голос «Зимы» (<code>2.9_04_zima</code>), <strong>ранняя концовка «Адрес»</strong>.</li>
+          <li>Если адрес скрыт → «Маяк» выживает и переходит в Ночь 3.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Bottom technical bar -->
+    <div class="card" style="padding:9px 14px; flex-direction:row; justify-content:space-between; align-items:center;">
+      <span class="muted"><strong style="color:var(--amber);">Инженерная ценность:</strong> вся 4-актная драматургия описана данными в <code>Call_2_8</code> и <code>Call_2_9</code> без единого <code>if (call == "2.8")</code> в ядре диалогов.</span>
+      <span class="pill red">EndingType.Address</span>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ДЕМОНСТРАЦИЯ РАБОТЫ МЕХАНИКИ · ТРАГЕДИЯ В 4 АКТАХ</div>
+    <div>Night2ScenarioBuilder.cs · DialogueRunner.cs · IntermissionAndEndingUI.cs</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 9: VERIFICATION & 6 ENDINGS ==================== -->
+<section class="slide" id="slide-9">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag">ВВОДНЫЕ МЕХАНИКИ</span>
+      <h2 class="slide-title">3 слоя проверок, 8 флагов и дерево 6 концовок</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">09 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body" style="gap:13px;">
+    <!-- Top: 3 verification layers -->
+    <div class="grid-3">
+      <div class="card amber" style="padding:11px 14px;">
+        <div class="card-title">Слой 1 · Формальная проверка</div>
+        <p class="muted">Сверка позывных (<code>SubscriberId</code> 1–10), суточных паролей (<code>Ольха/Кремень</code>, <code>Жатва/Полюс</code>) и резервного конверта (<code>Уголь/Ладога</code>) в книге связиста.</p>
+      </div>
+      <div class="card green" style="padding:11px 14px;">
+        <div class="card-title">Слой 2 · Человеческий фактор</div>
+        <p class="muted">Интонация, паузы, условные фразы под принуждением («Шило»: <em>«погода лётная»</em> → <code>ShiloSignalUnderstood</code>), фальшивые эмоции и подмена «Лже-Кобры» (Звонок 3.4).</p>
+      </div>
+      <div class="card red" style="padding:11px 14px;">
+        <div class="card-title">Слой 3 · Логический синтез</div>
+        <p class="muted">Сопоставление записанных кликом из субтитров улик (<code>sq_18v</code>, <code>school_18b</code>, <code>courier_skvorets</code>) с картой квадратов и прошлыми докладами штаба.</p>
+      </div>
+    </div>
+
+    <!-- Bottom: Ending Tree SVG -->
+    <div class="card" style="padding:12px 14px; flex:1;">
+      <svg viewBox="0 0 1160 355" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="eAmb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#E59A38"/>
+          </marker>
+          <marker id="eGrn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5CE08A"/>
+          </marker>
+          <marker id="eRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#EA6B63"/>
+          </marker>
+        </defs>
+
+        <!-- Left column: 8 StoryFlags + Rule 2 of 3 -->
+        <rect x="14" y="14" width="275" height="326" rx="6" fill="#1A1612" stroke="rgba(229,154,56,0.4)" stroke-width="1.4"/>
+        <text x="28" y="38" fill="#E59A38" font-family="Consolas,monospace" font-size="13" font-weight="700">8 STORYFLAGS (StoryFlagsState)</text>
+        <text x="28" y="62" fill="#5CE08A" font-family="Consolas,monospace" font-size="11.5">★ TopolSaved (Ночь 2)</text>
+        <text x="28" y="82" fill="#5CE08A" font-family="Consolas,monospace" font-size="11.5">★ TanksDestroyed (Ночь 2)</text>
+        <text x="28" y="102" fill="#5CE08A" font-family="Consolas,monospace" font-size="11.5">★ ShiloSignalUnderstood (Ночь 3)</text>
+        <line x1="28" y1="116" x2="274" y2="116" stroke="rgba(232,222,200,0.16)" stroke-width="1"/>
+        <text x="28" y="136" fill="#E8DEC8" font-family="Consolas,monospace" font-size="11.5">• AddressNotRevealed (Ночь 2)</text>
+        <text x="28" y="156" fill="#E8DEC8" font-family="Consolas,monospace" font-size="11.5">• TrustedZima (Ночь 3)</text>
+        <text x="28" y="176" fill="#BFB39A" font-family="Consolas,monospace" font-size="11.5">• SorokaAlive (эпилог)</text>
+        <text x="28" y="196" fill="#BFB39A" font-family="Consolas,monospace" font-size="11.5">• RomashkaWarned (реплики)</text>
+        <text x="28" y="216" fill="#BFB39A" font-family="Consolas,monospace" font-size="11.5">• ZimaReported (реплики штаба)</text>
+
+        <rect x="26" y="236" width="250" height="90" rx="5" fill="rgba(92,224,138,0.10)" stroke="#5CE08A" stroke-width="1.3"/>
+        <text x="38" y="256" fill="#5CE08A" font-family="Consolas,monospace" font-size="11.5" font-weight="700">ПРАВИЛО «2 ИЗ 3» В КОДЕ:</text>
+        <text x="38" y="275" fill="#E8DEC8" font-family="Consolas,monospace" font-size="10.5">CanBattalionReachBridge() {</text>
+        <text x="38" y="291" fill="#E8DEC8" font-family="Consolas,monospace" font-size="10.5">  score = Topol + Tanks + Shilo;</text>
+        <text x="38" y="307" fill="#5CE08A" font-family="Consolas,monospace" font-size="10.5">  return score &gt;= 2;</text>
+        <text x="38" y="320" fill="#E8DEC8" font-family="Consolas,monospace" font-size="10.5">}</text>
+
+        <!-- Middle column: 5 decision forks -->
+        <rect x="330" y="16" width="250" height="48" rx="5" fill="#241E19" stroke="#EA6B63" stroke-width="1.4"/>
+        <text x="344" y="36" fill="#EA6B63" font-family="Consolas,monospace" font-size="11.5" font-weight="700">РАЗВИЛКА 1 · Ночь 2 (2.8)</text>
+        <text x="344" y="53" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">Назвал адрес «Скворцу»?</text>
+
+        <rect x="330" y="78" width="250" height="48" rx="5" fill="#241E19" stroke="#BFB39A" stroke-width="1.4"/>
+        <text x="344" y="98" fill="#BFB39A" font-family="Consolas,monospace" font-size="11.5" font-weight="700">РАЗВИЛКА 2 · Ночь 3 (3.7–3.9)</text>
+        <text x="344" y="115" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">Снял наушники со стола?</text>
+
+        <rect x="330" y="140" width="250" height="48" rx="5" fill="#241E19" stroke="#EA6B63" stroke-width="1.4"/>
+        <text x="344" y="160" fill="#EA6B63" font-family="Consolas,monospace" font-size="11.5" font-weight="700">РАЗВИЛКА 3 · Ночь 3 (3.7 + 3.9)</text>
+        <text x="344" y="177" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">Поверил «Зиме» (мост не трогать)?</text>
+
+        <rect x="330" y="202" width="250" height="58" rx="5" fill="#241E19" stroke="#E59A38" stroke-width="1.6"/>
+        <text x="344" y="222" fill="#E59A38" font-family="Consolas,monospace" font-size="11.5" font-weight="700">РАЗВИЛКА 4 · Кульминация 3.9</text>
+        <text x="344" y="239" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">Приказ «Якорю» взорвать мост</text>
+        <text x="344" y="253" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11">сразу vs ждать батальон (20с)</text>
+
+        <rect x="330" y="274" width="250" height="64" rx="5" fill="#1A221D" stroke="#5CE08A" stroke-width="1.6"/>
+        <text x="344" y="294" fill="#5CE08A" font-family="Consolas,monospace" font-size="11.5" font-weight="700">РАЗВИЛКА 5 · Проверка «2 из 3»</text>
+        <text x="344" y="311" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">score &gt;= 2 → батальон успевает</text>
+        <text x="344" y="327" fill="#EA6B63" font-family="Segoe UI,Arial" font-size="11.5">score &lt; 2 → танки на мосту</text>
+
+        <!-- Right column: 6 Endings -->
+        <rect x="650" y="16" width="495" height="44" rx="5" fill="#2C1817" stroke="#EA6B63" stroke-width="1.5"/>
+        <text x="665" y="35" fill="#EA6B63" font-family="Consolas,monospace" font-size="12.5" font-weight="700">1. РАННЯЯ КОНЦОВКА «АДРЕС» (EndingType.Address)</text>
+        <text x="665" y="51" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11">Удар по подвалу в 02:43. Узел «Маяк» уничтожен.</text>
+
+        <rect x="650" y="70" width="495" height="44" rx="5" fill="#221E1A" stroke="#BFB39A" stroke-width="1.4"/>
+        <text x="665" y="89" fill="#E8DEC8" font-family="Consolas,monospace" font-size="12.5" font-weight="700">2. «ТИШИНА» (EndingType.Silence)</text>
+        <text x="665" y="105" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11">Ларин снимает наушники в 04:21 и покидает узел.</text>
+
+        <rect x="650" y="124" width="495" height="44" rx="5" fill="#2C1817" stroke="#EA6B63" stroke-width="1.5"/>
+        <text x="665" y="143" fill="#EA6B63" font-family="Consolas,monospace" font-size="12.5" font-weight="700">3. «ЧУЖОЙ ГОЛОС» (EndingType.ForeignVoice)</text>
+        <text x="665" y="159" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11">Выполнены приказы противника. Шаги на лестнице.</text>
+
+        <rect x="650" y="178" width="495" height="44" rx="5" fill="#292117" stroke="#E59A38" stroke-width="1.5"/>
+        <text x="665" y="197" fill="#E59A38" font-family="Consolas,monospace" font-size="12.5" font-weight="700">4. «ПРИКАЗ ЕСТЬ ПРИКАЗ» (EndingType.OrdersAreOrders)</text>
+        <text x="665" y="213" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11">Мост взорван вовремя. Фронт удержан, но эфир пуст.</text>
+
+        <rect x="650" y="232" width="495" height="48" rx="5" fill="#18261D" stroke="#5CE08A" stroke-width="1.8"/>
+        <text x="665" y="252" fill="#5CE08A" font-family="Consolas,monospace" font-size="12.5" font-weight="700">5. «МАЯК ГОРИТ» (EndingType.MayakBurns) ★</text>
+        <text x="665" y="269" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11">score &gt;= 2: батальон перешёл реку, в 06:10 в подвал падает рассвет.</text>
+
+        <rect x="650" y="290" width="495" height="48" rx="5" fill="#2A1C16" stroke="#E59A38" stroke-width="1.5"/>
+        <text x="665" y="310" fill="#E59A38" font-family="Consolas,monospace" font-size="12.5" font-weight="700">6. «ОГОНЬ НА СЕБЯ» (EndingType.FireOnMyself)</text>
+        <text x="665" y="327" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11">score &lt; 2: арт-удар «Грома» по колонне и мосту. На смену идёт «Маяк-2».</text>
+
+        <!-- Arrows -->
+        <line x1="580" y1="38" x2="644" y2="38" stroke="#EA6B63" stroke-width="1.6" marker-end="url(#eRed)"/>
+        <line x1="580" y1="96" x2="644" y2="92" stroke="#BFB39A" stroke-width="1.6" marker-end="url(#eAmb)"/>
+        <line x1="580" y1="156" x2="644" y2="146" stroke="#EA6B63" stroke-width="1.6" marker-end="url(#eRed)"/>
+        <line x1="580" y1="215" x2="644" y2="200" stroke="#E59A38" stroke-width="1.6" marker-end="url(#eAmb)"/>
+        <path d="M 580 294 L 615 294 L 615 256 L 644 256" fill="none" stroke="#5CE08A" stroke-width="1.8" marker-end="url(#eGrn)"/>
+        <path d="M 580 314 L 644 314" fill="none" stroke="#E59A38" stroke-width="1.8" marker-end="url(#eAmb)"/>
+        <line x1="289" y1="285" x2="324" y2="302" stroke="#5CE08A" stroke-width="1.6" marker-end="url(#eGrn)"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ВВОДНЫЕ МЕХАНИКИ · СИСТЕМА ПРОВЕРОК И КОНЦОВОК</div>
+    <div>StoryFlagsState.cs · Night3ScenarioBuilder.cs · IntermissionAndEndingUI.cs</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 10: DEMO 1 — PROCEDURAL HANDS & PHYSICS ==================== -->
+<section class="slide" id="slide-10">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag green">ДЕМОНСТРАЦИЯ 1</span>
+      <h2 class="slide-title">Процедурная анимация рук, письмо и физика шнуров</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">10 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body">
+    <!-- Execution order pipeline -->
+    <div class="exec-strip">
+      <div class="exec-node">
+        <div class="exec-order">ORDER 0</div>
+        <div class="exec-name">Предметы</div>
+        <div class="exec-desc"><code>LetterInteraction</code>, <code>LogbookPencilAnimator</code>, <code>SwitchboardPlug</code></div>
+      </div>
+      <div class="exec-node">
+        <div class="exec-order">ORDER 10</div>
+        <div class="exec-name">Координатор</div>
+        <div class="exec-desc"><code>BookHandsIKController</code>: выбор таргетов + наклон корпуса</div>
+      </div>
+      <div class="exec-node" style="border-color:rgba(229,154,56,0.65);">
+        <div class="exec-order" style="color:var(--amber);">ORDER 20</div>
+        <div class="exec-name">2-Bone IK</div>
+        <div class="exec-desc"><code>SimpleHandIK</code>: теорема косинусов + <code>SmoothDamp</code></div>
+      </div>
+      <div class="exec-node">
+        <div class="exec-order">ORDER 30</div>
+        <div class="exec-name">Пальцы</div>
+        <div class="exec-desc"><code>ProceduralFingerGrip</code>: 5 пресетов поз, без дрифта</div>
+      </div>
+      <div class="exec-node">
+        <div class="exec-order">ORDER 40</div>
+        <div class="exec-name">Камера</div>
+        <div class="exec-desc"><code>CameraHandFollow</code>: синхронный сдвиг камеры с корпусом</div>
+      </div>
+    </div>
+
+    <div class="grid-2-wide" style="flex:1;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="card amber" style="padding:12px 14px;">
+          <div class="card-title">Аналитический 2-Bone IK + SmoothDamp</div>
+          <ul class="clean">
+            <li>Виртуальный сглаженный таргет (<code>SmoothDamp</code> на позицию и вес) полностью убирает рывки при смене объектов и feedback loop.</li>
+            <li><code>Soft-Stretch</code> до <code>+18%</code> сдвигом <code>localPosition</code> костей (без правки <code>localScale</code>) с восстановлением rest-позы каждый кадр.</li>
+            <li>Ограничение выворота кисти (<code>maxWristLocalAngle = 68°</code>) и «живое дыхание» при чтении.</li>
+          </ul>
+        </div>
+
+        <div class="card green" style="padding:12px 14px;">
+          <div class="card-title">Пресеты поз и сокет карандаша</div>
+          <ul class="clean green">
+            <li><code>ProceduralFingerGrip</code>: 5 поз (<code>Idle</code>, <code>PlugPinch</code>, <code>RadioKnob</code>, <code>LetterPinch</code>, <code>PencilWrite</code>), авто-проверка знака оси сгибания.</li>
+            <li><code>LogbookPencilAnimator</code>: дуга Безье + точный профиль кривизны страницы <code>PageCurveZ[17]</code> (зазор <code>1.8 мм</code>, без клиппинга) и рукописные штрихи синхронно со звуком графита.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="padding:12px 14px;">
+          <div class="card-title">4-сегментная кинематика письма</div>
+          <ul class="clean">
+            <li><code>LetterInteraction</code>: FSM из <strong>15 состояний</strong> (захват правой → пауза → поднос → левая рука → <code>vertHinge</code> → <code>horizHinge</code> → чтение → обратное сложение).</li>
+            <li>Петли разворачиваются с <code>-178° → 0°</code> по кривой <code>EaseInOutQuart</code> с микро-сдвигом по Z против z-fighting.</li>
+          </ul>
+        </div>
+
+        <div class="card" style="padding:12px 14px;">
+          <div class="card-title">Физика 3D-шнуров (PBD Verlet)</div>
+          <ul class="clean">
+            <li><code>SwitchboardCordPhysics</code>: 12 узлов симуляции (90 Гц), 2-hop ограничение изгиба, аналитические коллизии со столом и панелью.</li>
+            <li>30 колец по Catmull-Rom в 1 Draw Call, <strong>0 GC-аллокаций</strong> и авто-засыпание (<code>0 ms CPU</code> в покое).</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Right visual -->
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="shot-frame" style="flex:1;">
+          <img src="assets/shot_scene_hq.png" alt="Процедурные руки, книга, коммутатор и шнуры">
+          <div class="shot-caption">
+            <span class="tag">LIVE SCENE · IK + PBD</span>
+            <span>Руки, журнал, 2 шнура коммутатора</span>
+          </div>
+        </div>
+        <div class="code-block"><span class="c-dim">// SimpleHandIK.cs: детерминированный LateUpdate без дрифта</span>
+RestoreRestBonePositions(); <span class="c-dim">// сброс Soft-Stretch до замера l1/l2</span>
+_smoothWeight = Mathf.SmoothDamp(_smoothWeight, desiredWeight,
+    ref _weightVelocity, weightSmoothTime, Mathf.Infinity, dt);</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ДЕМОНСТРАЦИЯ 1 · ПРОЦЕДУРНАЯ АНИМАЦИЯ И ФИЗИКА</div>
+    <div>SimpleHandIK.cs · ProceduralFingerGrip.cs · LetterInteraction.cs · SwitchboardCordPhysics.cs</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 11: DEMO 2 — AUDIO & RADIO ==================== -->
+<section class="slide" id="slide-11">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag green">ДЕМОНСТРАЦИЯ 2</span>
+      <h2 class="slide-title">Аудиосистема, радиосвязь и синхронизация субтитров</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">11 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body" style="gap:14px;">
+    <!-- Top: Audio Signal Flow SVG -->
+    <div class="card" style="padding:10px 14px;">
+      <svg viewBox="0 0 1160 155" width="100%" height="145" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="aGrn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5CE08A"/>
+          </marker>
+          <marker id="aAmb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#E59A38"/>
+          </marker>
+        </defs>
+
+        <rect x="14" y="22" width="235" height="108" rx="6" fill="#241E19" stroke="#E59A38" stroke-width="1.6"/>
+        <text x="28" y="45" fill="#E59A38" font-family="Consolas,monospace" font-size="12.5" font-weight="700">1. ИСТОЧНИК ГОЛОСА</text>
+        <text x="28" y="66" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">voiceClip → Resources/Voice/{lineId}</text>
+        <text x="28" y="84" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">Fallback: скорость чтения 44 симв/с</text>
+        <text x="28" y="103" fill="#5CE08A" font-family="Consolas,monospace" font-size="10.5">359 реплик в voice_lines_manifest.txt</text>
+        <text x="28" y="119" fill="#BFB39A" font-family="Consolas,monospace" font-size="10">DialogueRunner.ResolveVoiceClip()</text>
+
+        <rect x="295" y="22" width="265" height="108" rx="6" fill="#1A221D" stroke="#5CE08A" stroke-width="1.6"/>
+        <text x="309" y="45" fill="#5CE08A" font-family="Consolas,monospace" font-size="12.5" font-weight="700">2. RADIO SIGNAL MIXER</text>
+        <text x="309" y="66" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">Δf = |NormalizedTuning − targetFreq|</text>
+        <text x="309" y="84" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">AudioLowPassFilter: 580 ↔ 4200 Гц</text>
+        <text x="309" y="102" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">Voice Vol: 0.14 ↔ 0.95 | Static: 0.34 ↔ 0</text>
+        <text x="309" y="119" fill="#5CE08A" font-family="Consolas,monospace" font-size="10">IsTunedIn: currentClarity01 &gt;= 0.82f</text>
+
+        <rect x="606" y="22" width="255" height="108" rx="6" fill="#241E19" stroke="#E59A38" stroke-width="1.6"/>
+        <text x="620" y="45" fill="#E59A38" font-family="Consolas,monospace" font-size="12.5" font-weight="700">3. СИНХРО-СУБТИТРЫ</text>
+        <text x="620" y="66" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">revealDuration = clip.length × 0.94</text>
+        <text x="620" y="84" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">Веса пауз на «,», «.», «—», «…»</text>
+        <text x="620" y="102" fill="#E59A38" font-family="Consolas,monospace" font-size="10.5">TMP-ссылки: [шестнадцать-Б|sq_16b]</text>
+        <text x="620" y="119" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="10.5">Искажение текста при помехах рации</text>
+
+        <rect x="907" y="22" width="238" height="108" rx="6" fill="#1F1A15" stroke="#BFB39A" stroke-width="1.5"/>
+        <text x="921" y="45" fill="#E8DEC8" font-family="Consolas,monospace" font-size="12.5" font-weight="700">4. ПРОЦЕДУРНЫЙ DSP</text>
+        <text x="921" y="66" fill="#E8DEC8" font-family="Segoe UI,Arial" font-size="11.5">17 синтезаторов SFX (44.1 кГц)</text>
+        <text x="921" y="84" fill="#5CE08A" font-family="Segoe UI,Arial" font-size="11.5">19 профилей фона линий</text>
+        <text x="921" y="102" fill="#BFB39A" font-family="Segoe UI,Arial" font-size="11.5">Кеш на сессию + loop crossfade</text>
+        <text x="921" y="119" fill="#BFB39A" font-family="Consolas,monospace" font-size="10">ProceduralRadioAudio.cs</text>
+
+        <line x1="249" y1="76" x2="289" y2="76" stroke="#5CE08A" stroke-width="2" marker-end="url(#aGrn)"/>
+        <line x1="560" y1="76" x2="600" y2="76" stroke="#E59A38" stroke-width="2" marker-end="url(#aAmb)"/>
+        <line x1="861" y1="76" x2="901" y2="76" stroke="#E59A38" stroke-width="2" marker-end="url(#aAmb)"/>
+      </svg>
+    </div>
+
+    <!-- Bottom 2 columns -->
+    <div class="grid-2" style="flex:1;">
+      <div class="card green">
+        <div class="card-title">ProceduralRadioAudio: 17 SFX + 19 фонов абонентов</div>
+        <ul class="clean green">
+          <li><strong>Реалистичный эфир без пустых слотов:</strong> каждый из 19 профилей <code>SubscriberAmbientProfile</code> (<code>CentralHub</code>, <code>TruckIdleDepot</code>, <code>TypewriterHQ</code>, <code>ZimaTapeRecorder</code>, <code>BasementEchoChildren</code>…) генерируется математически, если не назначен кастомный <code>AudioClip</code>.</li>
+          <li><strong>Драматические SFX с физикой звука:</strong> свист снаряда с доплеровским падением частоты (<code>1450 → 520 Гц</code>), щелчок реле, чирканье спички и шипение керосинки, гусеницы танков, обрыв связи.</li>
+          <li><strong>Улики в звуке:</strong> различия фонового шума линии (например, стерильная тишина магнитофона «Зимы» vs шум дождя и выстрелов) служат диегетической подсказкой о подмене абонента.</li>
+        </ul>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card amber">
+          <div class="card-title">Живые субтитры в стиле Metro 2033</div>
+          <ul class="clean">
+            <li><code>SubtitleDialogueUI</code> строит массив кумулятивных времён символов <code>_charCumulativeTimes[]</code> под точную длину <code>AudioClip.length * 0.94f</code>.</li>
+            <li>Кликабельные слова парсятся regex <code>\[([^|\]]+)\|([^\]]+)\]</code> в нативные TMP-ссылки, подсвечиваются янтарём (<code>#F5C257</code>) и зеленеют (<code>#9AD69A</code>) после записи карандашом.</li>
+            <li>При выдёргивании штекера субтитры и озвучка мгновенно уходят на паузу и продолжаются с того же места при повторном подключении.</li>
+          </ul>
+        </div>
+        <div class="shot-frame" style="height:122px;">
+          <img src="assets/shot_radio_closeup.png" alt="Радиоприёмник с зелёной шкалой">
+          <div class="shot-caption">
+            <span class="tag">RADIO TUNER + SIGNAL MIXER</span>
+            <span>Подстройка частоты на общей волне</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ДЕМОНСТРАЦИЯ 2 · АУДИОСИСТЕМА И РАДИОСВЯЗЬ</div>
+    <div>RadioSignalMixer.cs · ProceduralRadioAudio.cs · SubtitleDialogueUI.cs · DialogueAudioPlayer.cs</div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 12: VIDEO REPORT & REPO ==================== -->
+<section class="slide" id="slide-12">
+  <div class="slide-header">
+    <div class="header-left">
+      <span class="section-tag">МАТЕРИАЛЫ ПРОЕКТА</span>
+      <h2 class="slide-title">Видео-отчёт о работе механики и репозиторий</h2>
+    </div>
+    <div class="header-right">
+      <a class="toc-back" href="#slide-2">↑ ОГЛАВЛЕНИЕ</a>
+      <span class="slide-num">12 / 12</span>
+    </div>
+  </div>
+
+  <div class="slide-body" style="gap:16px;">
+    <div class="grid-2" style="flex:1;">
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="link-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="card-title" style="margin:0;">Ссылка на GitHub-репозиторий</span>
+            <span class="pill">ИСХОДНЫЙ КОД · UNITY 6000.5.9f1</span>
+          </div>
+          <p class="muted">Полный проект Unity (45 C#-скриптов, 28 ассетов звонков, 3 расписания ночей, сцена <code>SampleScene</code> и манифест озвучки).</p>
+          <a class="link-url amber-url" href="{{GITHUB_URL}}">{{GITHUB_URL}}</a>
+        </div>
+
+        <div class="link-card green-border">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="card-title" style="margin:0; color:var(--radio-green);">Ссылка на видео-демонстрацию</span>
+            <span class="pill green">ВИДЕО-ОТЧЁТ · 2–2.5 МИН</span>
+          </div>
+          <p class="muted">Запись живого прохождения: коммутация шнуров, книга и запись карандашом, подстройка рации, разворачивание письма, развилка и концовка.</p>
+          <a class="link-url" href="{{VIDEO_URL}}">{{VIDEO_URL}}</a>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-box">
+            <div class="stat-val">45</div>
+            <div class="stat-lbl">C# скриптов</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val green">28</div>
+            <div class="stat-lbl">CallScenarioAsset</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val">359</div>
+            <div class="stat-lbl">Реплик в манифесте</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val green">6</div>
+            <div class="stat-lbl">Концовок</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Summary visual + checklist -->
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="shot-frame" style="flex:1;">
+          <img src="assets/shot_game_hq.png" alt="Последняя линия — финал презентации">
+          <div class="shot-caption">
+            <span class="tag">УЗЕЛ «МАЯК» НА СВЯЗИ</span>
+            <span>Unity 6000.5.9f1 · Продвинутый уровень</span>
+          </div>
+        </div>
+        <div class="card amber" style="padding:13px 16px;">
+          <div class="card-title" style="margin-bottom:6px;">Чек-лист видео-демонстрации (VIDEO_SCRIPT.md)</div>
+          <ul class="clean">
+            <li>Коммутатор: входящий вызов, физический шнур и переадресация 2-м шнуром.</li>
+            <li>Книга + карандаш: клик по <code>[улике]</code> в субтитрах и рукописная запись.</li>
+            <li>Радио + письмо: поиск волны на слух и 4-сегментное разворачивание листа.</li>
+            <li>Драматургия: кейс «Скворца» / обстрел 04:36 и экран итогов смены.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <div><span class="footer-dot"></span>ПОСЛЕДНЯЯ ЛИНИЯ · НТО 2026/2027 · БЛОК ПРОГРАММИРОВАНИЯ</div>
+    <div>СПАСИБО ЗА ВНИМАНИЕ · ПРИЁМ.</div>
+  </div>
+</section>
+
+</body>
+</html>

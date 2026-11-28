@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb96adb920a0c264581620a22d5adceb, type: 3}
+  m_Name: Night_03_Schedule
+  m_EditorClassIdentifier: Assembly-CSharp::LastSignal.StoryCore.NightScheduleAsset
+  nightNumber: 3
+  nightTitle: "\u041D\u043E\u0447\u044C \u0442\u0440\u0435\u0442\u044C\u044F. \u0420\u0430\u0441\u0441\u0432\u0435\u0442"
+  initialRoomStage: 4
+  openingTypewriterText: "\u041D\u043E\u0447\u044C \u0442\u0440\u0435\u0442\u044C\u044F.
+    \u0420\u0430\u0441\u0441\u0432\u0435\u0442. 03:00"
+  openingCardDuration: 3.2
+  startHour: 3
+  startMinute: 0
+  gameMinutesPerRealSecond: 0.45
+  maxSimultaneousIncomingLines: 3
+  defaultPatienceSeconds: 15
+  allowHeadphonesRemovalEnding: 1
+  passwordPrompt: "\u0423\u0433\u043E\u043B\u044C"
+  passwordResponse: "\u041B\u0430\u0434\u043E\u0433\u0430"
+  hasReservePassword: 1
+  reservePasswordPrompt: "\u0423\u0433\u043E\u043B\u044C"
+  reservePasswordResponse: "\u041B\u0430\u0434\u043E\u0433\u0430"
+  calls:
+  - {fileID: 11400000, guid: 454c889dfca7a0440bc2d923f81e9354, type: 2}
+  - {fileID: 11400000, guid: 006cf6d8577f4ca4caa9dea80e5e3482, type: 2}
+  - {fileID: 11400000, guid: f4ea8b52a75f35649a49691a1c02342c, type: 2}
+  - {fileID: 11400000, guid: 400867d8c29b18e4db001f0095abcb4e, type: 2}
+  - {fileID: 11400000, guid: f60cedf08b244324eb578361ddd7ea5a, type: 2}
+  - {fileID: 11400000, guid: 1a25cdc6ed872e54ba36f4b225f7794b, type: 2}
+  - {fileID: 11400000, guid: dbcb1717d1b4e7c4ba3e4ff9ec00d012, type: 2}
+  - {fileID: 11400000, guid: 9c98c44ed371de44284071f3a17001f8, type: 2}
+  - {fileID: 11400000, guid: 0829b62d95251b2438783eb017a224c6, type: 2}
+  closingTypewriterText: 
+  closingSubtitleText: 
+  closingSubtitleDelay: 3
+  closingCardDuration: 6

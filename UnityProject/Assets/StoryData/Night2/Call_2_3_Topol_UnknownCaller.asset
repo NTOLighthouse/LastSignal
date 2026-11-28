@@ -1,0 +1,1359 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49918525faac31e4fa82ea69d673a9d3, type: 3}
+  m_Name: Call_2_3_Topol_UnknownCaller
+  m_EditorClassIdentifier: Assembly-CSharp::LastSignal.StoryCore.CallScenarioAsset
+  callId: 2.3
+  callTitle: "2.3. \xAB\u0422\u043E\u043F\u043E\u043B\u044C\xBB. \u041F\u0435\u0440\u0432\u044B\u0439,
+    \u043A\u043E\u0433\u043E \u043D\u0435\u0442 \u0432 \u043A\u043D\u0438\u0433\u0435"
+  nightNumber: 2
+  subscriberPort: 10
+  isPlayerInitiatedOutgoing: 0
+  callerAmbientLoop: {fileID: 0}
+  proceduralAmbientProfile: 10
+  callerAmbientVolume: 0.24
+  scheduledHour: 22
+  scheduledMinute: 42
+  startImmediatelyInSequence: 1
+  delayBeforeRingingSeconds: 2.5
+  postCallPauseSeconds: 3
+  distantExplosionMidPostCallPause: 0
+  patienceOverrideSeconds: 30
+  isStoryCritical: 0
+  allowOverlapWithActiveCall: 0
+  autoStartWithoutRinging: 0
+  requiredFlag: 0
+  forbiddenFlag: 0
+  requiredCompletedCallId: 
+  requiresRadioTuning: 1
+  randomizeRadioFrequency: 1
+  targetRadioFrequency01: 0.65
+  radioTuningTolerance: 0.12
+  pauseAndResumeOnDisconnect: 1
+  treatHangUpAsRefusal: 0
+  flagOnHangUp: 1
+  flagOnHangUpValue: 0
+  entryNodeId: n01_gulko_static
+  nodes:
+  - nodeId: n01_gulko_static
+    lineId: 2.3_01_gulko
+    speakerName: "\u0413\u0423\u041B\u042C\u041A\u041E (\xAB\u0422\u043E\u043F\u043E\u043B\u044C\xBB)"
+    speakerColor: {r: 0.88, g: 0.78, b: 0.54, a: 1}
+    isItalic: 0
+    subtitleText: "\u2026\u043A\u0442\u043E \u0441\u043B\u044B\u0448\u0438\u0442\u2026
+      \u043A\u0442\u043E-\u043D\u0438\u0431\u0443\u0434\u044C \u0441\u043B\u044B\u0448\u0438\u0442\u2026
+      \u044F \u0422\u043E\u043F\u043E\u043B\u044C, \u044F \u0422\u043E\u043F\u043E\u043B\u044C\u2026
+      \u043E\u0442\u0437\u043E\u0432\u0438\u0441\u044C \u0445\u043E\u0442\u044C \u043A\u0442\u043E\u2026"
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 5
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: "\u041F\u043E\u0434\u043A\u0440\u0443\u0442\u0438\u0442\u0435
+      \u0440\u0443\u0447\u043A\u0443 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438
+      \u0440\u0430\u0434\u0438\u043E (\u041B\u041A\u041C + \u043C\u044B\u0448\u044C
+      \u0438\u043B\u0438 \u043A\u043E\u043B\u0451\u0441\u0438\u043A\u043E), \u0447\u0442\u043E\u0431\u044B
+      \u0443\u0431\u0440\u0430\u0442\u044C \u043F\u043E\u043C\u0435\u0445\u0438"
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices:
+    - choiceText: "\u041C\u0430\u044F\u043A \u0441\u043B\u0443\u0448\u0430\u0435\u0442."
+      nextNodeId: n02_larin_listen
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    autoNextNodeId: 
+  - nodeId: n02_larin_listen
+    lineId: 2.3_02_larin
+    speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"
+    speakerColor: {r: 0.84, g: 0.9, b: 0.95, a: 1}
+    isItalic: 0
+    subtitleText: "\u041C\u0430\u044F\u043A \u0441\u043B\u0443\u0448\u0430\u0435\u0442."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n03_gulko_intro
+  - nodeId: n03_gulko_intro
+    lineId: 2.3_03_gulko
+    speakerName: "\u0413\u0423\u041B\u042C\u041A\u041E (\xAB\u0422\u043E\u043F\u043E\u043B\u044C\xBB)"
+    speakerColor: {r: 0.88, g: 0.78, b: 0.54, a: 1}
+    isItalic: 0
+    subtitleText: "\u041C\u0430\u044F\u043A! \u0413\u043E\u0441\u043F\u043E\u0434\u0438\u2026
+      \u041C\u0430\u044F\u043A, \u0440\u043E\u0434\u043D\u043E\u0439, \u044F \u0422\u043E\u043F\u043E\u043B\u044C,
+      \u0442\u0440\u0435\u0442\u044C\u044F \u0440\u043E\u0442\u0430 \u0441\u043E\u0441\u0435\u0434\u0435\u0439
+      \u0432\u0430\u0448\u0438\u0445, \u0441\u043B\u0435\u0432\u0430. \u0421\u0442\u0430\u0440\u0448\u0438\u043D\u0430
+      \u0413\u0443\u043B\u044C\u043A\u043E. \u041A\u043E\u043C\u0430\u043D\u0434\u0438\u0440\u0430
+      \u0443\u0431\u0438\u043B\u043E, \u0440\u0430\u0434\u0438\u0441\u0442\u0430
+      \u0443\u0431\u0438\u043B\u043E, \u044F \u043D\u0430 \u044D\u0442\u043E\u0439
+      \u0440\u0430\u0446\u0438\u0438 \u043A\u0430\u043A \u0431\u0430\u0440\u0430\u043D
+      \u043D\u0430 \u043D\u043E\u0432\u044B\u0435 \u0432\u043E\u0440\u043E\u0442\u0430.
+      \u041D\u0430\u0441 \u0441\u043E\u0440\u043E\u043A \u0434\u0443\u0448, \u0434\u0432\u0435\u043D\u0430\u0434\u0446\u0430\u0442\u044C
+      \u043B\u0435\u0436\u0430\u0447\u0438\u0445. \u0421\u0438\u0434\u0438\u043C
+      \u0432 \u043B\u0435\u0441\u0443, \u043A\u0432\u0430\u0434\u0440\u0430\u0442
+      [\u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0413|sq_17g].
+      \u0417\u0430\u0440\u0435\u0447\u043D\u044B\u0435 \u043A\u0440\u0443\u0433\u043E\u043C."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices:
+    - choiceText: "\u041F\u0430\u0440\u043E\u043B\u044C. \u0416\u0430\u0442\u0432\u0430."
+      nextNodeId: n04a_larin_pwd
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    - choiceText: "\u0427\u0442\u043E \u0432\u0430\u043C \u043D\u0443\u0436\u043D\u043E?"
+      nextNodeId: n04b_larin_need
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    - choiceText: "\u0412\u0430\u0441 \u043D\u0435\u0442 \u0432 \u043A\u043D\u0438\u0433\u0435.
+        \u041A\u043E\u043D\u0435\u0446 \u0441\u0432\u044F\u0437\u0438."
+      nextNodeId: n04c_larin_refuse
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    autoNextNodeId: 
+  - nodeId: n04a_larin_pwd
+    lineId: 2.3_04a_larin
+    speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"
+    speakerColor: {r: 0.84, g: 0.9, b: 0.95, a: 1}
+    isItalic: 0
+    subtitleText: "\u041F\u0430\u0440\u043E\u043B\u044C. \u0416\u0430\u0442\u0432\u0430."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n05a_gulko_nopwd
+  - nodeId: n05a_gulko_nopwd
+    lineId: 2.3_05a_gulko
+    speakerName: "\u0413\u0423\u041B\u042C\u041A\u041E (\xAB\u0422\u043E\u043F\u043E\u043B\u044C\xBB)"
+    speakerColor: {r: 0.88, g: 0.78, b: 0.54, a: 1}
+    isItalic: 0
+    subtitleText: "\u041D\u0435 \u0437\u043D\u0430\u044E \u044F \u0432\u0430\u0448\u0435\u0439
+      \u0436\u0430\u0442\u0432\u044B, \u0441\u044B\u043D\u043E\u043A. \u0423 \u043D\u0430\u0441
+      \u0441\u0432\u043E\u0438 \u0441\u043B\u043E\u0432\u0430 \u0431\u044B\u043B\u0438,
+      \u0434\u0430 \u043E\u043D\u0438 \u0441 \u043B\u0435\u0439\u0442\u0435\u043D\u0430\u043D\u0442\u043E\u043C
+      \u0432 \u0431\u043E\u043B\u043E\u0442\u0435 \u043E\u0441\u0442\u0430\u043B\u0438\u0441\u044C.
+      \u042F \u0442\u0435\u0431\u0435 \u0447\u0442\u043E \u0445\u043E\u0447\u0435\u0448\u044C
+      \u0441\u043A\u0430\u0436\u0443 \u2014 \u043A\u0430\u043A \u043C\u0430\u0442\u044C
+      \u0437\u043E\u0432\u0443\u0442, \u0441\u043A\u043E\u043B\u044C\u043A\u043E
+      \u0441\u0430\u043F\u043E\u0433 \u0432 \u0440\u043E\u0442\u0435, \u2014 \u0430
+      \u043F\u0430\u0440\u043E\u043B\u044F \u043D\u0435 \u0437\u043D\u0430\u044E."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices:
+    - choiceText: "\u0427\u0442\u043E \u0432\u0430\u043C \u043D\u0443\u0436\u043D\u043E?"
+      nextNodeId: n04b_larin_need
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    - choiceText: "\u0412\u0430\u0441 \u043D\u0435\u0442 \u0432 \u043A\u043D\u0438\u0433\u0435.
+        \u041A\u043E\u043D\u0435\u0446 \u0441\u0432\u044F\u0437\u0438."
+      nextNodeId: n04c_larin_refuse
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    autoNextNodeId: 
+  - nodeId: n04b_larin_need
+    lineId: 2.3_04b_larin
+    speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"
+    speakerColor: {r: 0.84, g: 0.9, b: 0.95, a: 1}
+    isItalic: 0
+    subtitleText: "\u0427\u0442\u043E \u0432\u0430\u043C \u043D\u0443\u0436\u043D\u043E?"
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n05b_gulko_request
+  - nodeId: n05b_gulko_request
+    lineId: 2.3_05b_gulko
+    speakerName: "\u0413\u0423\u041B\u042C\u041A\u041E (\xAB\u0422\u043E\u043F\u043E\u043B\u044C\xBB)"
+    speakerColor: {r: 0.88, g: 0.78, b: 0.54, a: 1}
+    isItalic: 0
+    subtitleText: "\u041D\u0430\u043C \u0432 \u0447\u0435\u0442\u044B\u0440\u0435
+      \u0443\u0442\u0440\u0430 \u0432\u044B\u0445\u043E\u0434\u0438\u0442\u044C \u043A
+      \u0432\u0430\u0448\u0435\u0439 \u0432\u044B\u0441\u043E\u0442\u0435, \u043A
+      \u0434\u0432\u0435\u0441\u0442\u0438 \u0447\u0435\u0442\u044B\u0440\u043D\u0430\u0434\u0446\u0430\u0442\u043E\u0439.
+      \u041E\u0434\u043D\u0438 \u043D\u0435 \u043F\u0440\u043E\u0431\u044C\u0451\u043C\u0441\u044F.
+      \u041F\u043E\u043F\u0440\u043E\u0441\u0438 \u043F\u0443\u0448\u043A\u0430\u0440\u0435\u0439:
+      \u043F\u0443\u0441\u0442\u044C \u0432 \u0447\u0435\u0442\u044B\u0440\u0435
+      \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C \u043F\u043E\u043B\u043E\u0436\u0430\u0442
+      \u043F\u043E \u043A\u0432\u0430\u0434\u0440\u0430\u0442\u0443 [\u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0412|sq_17v],
+      \u0442\u0430\u043C \u0443 \u0437\u0430\u0440\u0435\u0447\u043D\u044B\u0445
+      \u043F\u0443\u043B\u0435\u043C\u0451\u0442\u044B. \u0414\u0435\u0441\u044F\u0442\u044C
+      \u043C\u0438\u043D\u0443\u0442 \u043E\u0433\u043D\u044F \u2014 \u0438 \u043C\u044B
+      \u043F\u0440\u043E\u0439\u0434\u0451\u043C. \u0418 \u0435\u0449\u0451 \u0441\u043A\u0430\u0436\u0438
+      \u043F\u0443\u0448\u043A\u0430\u0440\u044F\u043C: \u043E\u043D\u0438 \u0432\u0441\u044E
+      \u043D\u043E\u0447\u044C \u043F\u043E \u0434\u043E\u0440\u043E\u0433\u0435
+      \u043A\u043B\u0430\u0434\u0443\u0442, \u043F\u043E \u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0411,
+      \u2014 \u0442\u0430\u043A \u0443 \u043D\u0438\u0445 [\u043F\u0435\u0440\u0435\u043B\u0451\u0442.
+      \u041C\u0435\u0442\u0440\u043E\u0432 \u0434\u0432\u0435\u0441\u0442\u0438|overshoot_200],
+      \u0432 \u0431\u043E\u043B\u043E\u0442\u043E \u0443\u0445\u043E\u0434\u0438\u0442.
+      \u042F \u0440\u0430\u0437\u0440\u044B\u0432\u044B \u0432\u0438\u0436\u0443.
+      \u041F\u0443\u0441\u0442\u044C \u0431\u043B\u0438\u0436\u0435 \u0431\u0435\u0440\u0443\u0442."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 9
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435
+      \xAB\u041A\u043E\u0431\u0440\u0443\xBB (\u0434\u043E\u043B\u043E\u0436\u0438\u0442\u044C)
+      \u0438\u043B\u0438 \xAB\u0413\u0440\u043E\u043C\xBB (\u043D\u0430\u043F\u0440\u044F\u043C\u0443\u044E),
+      \u043B\u0438\u0431\u043E \u043E\u0442\u043A\u0430\u0436\u0438\u0442\u0435 \u0422\u043E\u043F\u043E\u043B\u044E"
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes:
+    - port: 3
+      targetNodeId: n06a_kobra
+      requiredFlag: 0
+      forbiddenFlag: 0
+      ambientProfile: 3
+      ambientClip: {fileID: 0}
+      ambientVolume: 0.22
+    - port: 4
+      targetNodeId: n06b_grom_direct
+      requiredFlag: 0
+      forbiddenFlag: 0
+      ambientProfile: 5
+      ambientClip: {fileID: 0}
+      ambientVolume: 0.25
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 1
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices:
+    - choiceText: "\u041E\u0442\u043A\u0430\u0437\u0430\u0442\u044C \u0422\u043E\u043F\u043E\u043B\u044E"
+      nextNodeId: n04c_larin_refuse
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    autoNextNodeId: 
+  - nodeId: n04c_larin_refuse
+    lineId: 2.3_04c_larin
+    speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"
+    speakerColor: {r: 0.84, g: 0.9, b: 0.95, a: 1}
+    isItalic: 0
+    subtitleText: "\u0412\u0430\u0441 \u043D\u0435\u0442 \u0432 \u043A\u043D\u0438\u0433\u0435.
+      \u041A\u043E\u043D\u0435\u0446 \u0441\u0432\u044F\u0437\u0438."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n05c_gulko_refused
+  - nodeId: n05c_gulko_refused
+    lineId: 2.3_05c_gulko
+    speakerName: "\u0413\u0423\u041B\u042C\u041A\u041E (\xAB\u0422\u043E\u043F\u043E\u043B\u044C\xBB)"
+    speakerColor: {r: 0.88, g: 0.78, b: 0.54, a: 1}
+    isItalic: 0
+    subtitleText: "\u041C\u0430\u044F\u043A\u2026 \u041C\u0430\u044F\u043A, \u043F\u043E\u0433\u043E\u0434\u0438,
+      \u043D\u0435 \u043A\u043B\u0430\u0434\u0438\u2026"
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 7
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: "\u0412\u044B\u0442\u0430\u0449\u0438\u0442\u0435 \u0448\u043D\u0443\u0440\u044B
+      \u0438\u0437 \u043A\u043E\u043C\u043C\u0443\u0442\u0430\u0442\u043E\u0440\u0430
+      (\u041F\u041A\u041C \u2014 \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u043D\u0430
+      \u0431\u0430\u0437\u0443)"
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 1
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 1
+    flagValue: 0
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: 
+  - nodeId: n06a_kobra
+    lineId: 2.3_06a_kobra
+    speakerName: "\u041A\u041E\u0411\u0420\u0410"
+    speakerColor: {r: 0.86, g: 0.54, b: 0.46, a: 1}
+    isItalic: 0
+    subtitleText: "\u0422\u043E\u043F\u043E\u043B\u044C? \u041D\u0435\u0442 \u0442\u0430\u043A\u043E\u0433\u043E
+      \u0432 \u043A\u043D\u0438\u0433\u0435."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices:
+    - choiceText: "\u0421\u043E\u0440\u043E\u043A \u0447\u0435\u043B\u043E\u0432\u0435\u043A,
+        \u043B\u0435\u0441 17-\u0413, \u043F\u0440\u043E\u0441\u044F\u0442 \u043E\u0433\u043E\u043D\u044C
+        \u043F\u043E 17-\u0412 \u0432 04:00, \u0441\u043E\u043E\u0431\u0449\u0430\u044E\u0442
+        \u043E \u043F\u0435\u0440\u0435\u043B\u0451\u0442\u0435 200\u043C."
+      nextNodeId: n07a_larin_kobra
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    autoNextNodeId: 
+  - nodeId: n07a_larin_kobra
+    lineId: 2.3_07a_larin
+    speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"
+    speakerColor: {r: 0.84, g: 0.9, b: 0.95, a: 1}
+    isItalic: 0
+    subtitleText: "\u0421\u043E\u0440\u043E\u043A \u0447\u0435\u043B\u043E\u0432\u0435\u043A,
+      \u043B\u0435\u0441 \u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0413,
+      \u043F\u0440\u043E\u0441\u044F\u0442 \u043E\u0433\u043E\u043D\u044C \u043F\u043E
+      \u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0412 \u0432
+      \u0447\u0435\u0442\u044B\u0440\u0435 \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C,
+      \u0441\u043E\u043E\u0431\u0449\u0430\u044E\u0442 \u043E \u043F\u0435\u0440\u0435\u043B\u0451\u0442\u0435
+      \u0434\u0432\u0435\u0441\u0442\u0438 \u043C\u0435\u0442\u0440\u043E\u0432."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n08a_kobra_approve
+  - nodeId: n08a_kobra_approve
+    lineId: 2.3_08a_kobra
+    speakerName: "\u041A\u041E\u0411\u0420\u0410"
+    speakerColor: {r: 0.86, g: 0.54, b: 0.46, a: 1}
+    isItalic: 0
+    subtitleText: "\u041F\u0435\u0440\u0435\u043B\u0451\u0442 \u0434\u0432\u0435\u0441\u0442\u0438\u2026
+      \u0413\u0440\u043E\u043C \u0441\u0430\u043C \u0436\u0430\u043B\u043E\u0432\u0430\u043B\u0441\u044F,
+      \u0447\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0431\u0435\u0437
+      \u0433\u043B\u0430\u0437. \u0417\u0430\u0440\u0435\u0447\u043D\u044B\u043C
+      \u043D\u0435\u0437\u0430\u0447\u0435\u043C \u043D\u0430\u043C \u043F\u0440\u0438\u0441\u0442\u0440\u0435\u043B\u043A\u0443
+      \u043F\u0440\u0430\u0432\u0438\u0442\u044C. \u0412 \u0447\u0435\u0442\u044B\u0440\u0435
+      \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C \u0413\u0440\u043E\u043C\u0443
+      \u2014 \u043E\u0433\u043E\u043D\u044C \u043F\u043E \u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0412,
+      \u0434\u0435\u0441\u044F\u0442\u044C \u043C\u0438\u043D\u0443\u0442. \u0401\u0436\u0443
+      \u2014 \u0432\u0441\u0442\u0440\u0435\u0447\u0430\u0442\u044C. \u041A\u043E\u043D\u0435\u0446
+      \u0441\u0432\u044F\u0437\u0438. \u0420\u0430\u0431\u043E\u0442\u0430\u0439\u0442\u0435."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0.8
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 3
+    expectedSubscriber: 4
+    requiredKeywordIds: []
+    actionHintText: "\u0412\u044B\u0437\u043E\u0432\u0438\u0442\u0435 \xAB\u0413\u0440\u043E\u043C\xBB
+      (\u0448\u043D\u0443\u0440 \u0432 \u0433\u043D\u0435\u0437\u0434\u043E \xAB\u0413\u0440\u043E\u043C\xBB)"
+    wrongPortHintText: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0437\u043E\u0432\u0438\u0442\u0435
+      \xAB\u0413\u0440\u043E\u043C\xBB"
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 5
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.25
+    remoteHangUpPorts: 03000000
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 1
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices:
+    - choiceText: "17-\u0412, 04:00, \u0434\u0435\u0441\u044F\u0442\u044C \u043C\u0438\u043D\u0443\u0442,
+        \u043F\u043E\u043F\u0440\u0430\u0432\u043A\u0430 \u0431\u043B\u0438\u0436\u0435
+        \u043D\u0430 200 \u043C\u0435\u0442\u0440\u043E\u0432"
+      nextNodeId: n09a_larin_grom
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    autoNextNodeId: 
+  - nodeId: n09a_larin_grom
+    lineId: 2.3_09a_larin
+    speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"
+    speakerColor: {r: 0.84, g: 0.9, b: 0.95, a: 1}
+    isItalic: 0
+    subtitleText: "\u0413\u0440\u043E\u043C, \u0432 \u0447\u0435\u0442\u044B\u0440\u0435
+      \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C \u043E\u0433\u043E\u043D\u044C
+      \u043F\u043E \u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0412,
+      \u0434\u0435\u0441\u044F\u0442\u044C \u043C\u0438\u043D\u0443\u0442. \u0418
+      \u043F\u043E\u043F\u0440\u0430\u0432\u043A\u0430 \u2014 \u0431\u043B\u0438\u0436\u0435
+      \u043D\u0430 \u0434\u0432\u0435\u0441\u0442\u0438 \u043C\u0435\u0442\u0440\u043E\u0432,
+      \u0443 \u0432\u0430\u0441 \u043F\u0435\u0440\u0435\u043B\u0451\u0442."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n10a_zharov
+  - nodeId: n10a_zharov
+    lineId: 2.3_10a_zharov
+    speakerName: "\u0416\u0410\u0420\u041E\u0412 (\xAB\u0413\u0440\u043E\u043C\xBB)"
+    speakerColor: {r: 0.95, g: 0.64, b: 0.36, a: 1}
+    isItalic: 0
+    subtitleText: "\u041F\u0435\u0440\u0435\u043B\u0451\u0442? \u041A\u0442\u043E
+      \u0432\u0438\u0434\u0435\u043B?! \u2026\u0422\u043E\u043F\u043E\u043B\u044C
+      \u043A\u0430\u043A\u043E\u0439-\u0442\u043E? \u041B\u0430\u0434\u043D\u043E.
+      \u0411\u0435\u0440\u0443 \u0431\u043B\u0438\u0436\u0435 \u043D\u0430 \u0434\u0432\u0435\u0441\u0442\u0438.
+      \u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E: \u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0412,
+      \u0432 \u0447\u0435\u0442\u044B\u0440\u0435 \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C,
+      \u0434\u0435\u0441\u044F\u0442\u044C \u043C\u0438\u043D\u0443\u0442. \u0414\u0430\u044E!"
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 3
+    expectedSubscriber: 5
+    requiredKeywordIds: []
+    actionHintText: "\u0422\u0435\u043F\u0435\u0440\u044C \u0432\u044B\u0437\u043E\u0432\u0438\u0442\u0435
+      \xAB\u0401\u0436\xBB (\u0448\u043D\u0443\u0440 \u0432 \u0433\u043D\u0435\u0437\u0434\u043E
+      \xAB\u0401\u0436\xBB)"
+    wrongPortHintText: "\u041D\u0443\u0436\u043D\u043E \u0432\u044B\u0437\u0432\u0430\u0442\u044C
+      \xAB\u0401\u0436\xBB"
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 4
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.22
+    remoteHangUpPorts: 04000000
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 1
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices:
+    - choiceText: "\u0412 04:00 \u0432\u0441\u0442\u0440\u0435\u0447\u0430\u0442\u044C
+        \u0432\u044B\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u0441 \u044E\u0433\u0430
+        \u2014 \u0422\u043E\u043F\u043E\u043B\u044C"
+      nextNodeId: n11a_larin_yozh
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    autoNextNodeId: 
+  - nodeId: n11a_larin_yozh
+    lineId: 2.3_11a_larin
+    speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"
+    speakerColor: {r: 0.84, g: 0.9, b: 0.95, a: 1}
+    isItalic: 0
+    subtitleText: "\u0401\u0436, \u044F \u041C\u0430\u044F\u043A. \u041F\u0440\u0438\u043A\u0430\u0437
+      \u041A\u043E\u0431\u0440\u044B: \u0432 \u0447\u0435\u0442\u044B\u0440\u0435
+      \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C \u0432\u0441\u0442\u0440\u0435\u0447\u0430\u0442\u044C
+      \u0432\u044B\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u0441 \u044E\u0433\u0430
+      \u2014 \u0422\u043E\u043F\u043E\u043B\u044C."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n12a_kostrov
+  - nodeId: n12a_kostrov
+    lineId: 2.3_12a_kostrov
+    speakerName: "\u041A\u041E\u0421\u0422\u0420\u041E\u0412 (\xAB\u0401\u0436\xBB)"
+    speakerColor: {r: 0.76, g: 0.9, b: 0.64, a: 1}
+    isItalic: 0
+    subtitleText: "\u041F\u0440\u0438\u043D\u044F\u043B, \u041C\u0430\u044F\u043A!
+      \u0412\u0441\u0442\u0440\u0435\u0442\u0438\u043C \u0441 \u044E\u0433\u0430
+      \u0432 \u0447\u0435\u0442\u044B\u0440\u0435 \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C.
+      \u041A\u043E\u043D\u0435\u0446 \u0441\u0432\u044F\u0437\u0438."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 7
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: "\u0412\u044B\u0442\u0430\u0449\u0438\u0442\u0435 \u0448\u043D\u0443\u0440\u044B
+      \u0438\u0437 \u043A\u043E\u043C\u043C\u0443\u0442\u0430\u0442\u043E\u0440\u0430
+      (\u041F\u041A\u041C \u2014 \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u043D\u0430
+      \u0431\u0430\u0437\u0443)"
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 05000000
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 1
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 1
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: 
+  - nodeId: n06b_grom_direct
+    lineId: 2.3_06b_zharov
+    speakerName: "\u0416\u0410\u0420\u041E\u0412 (\xAB\u0413\u0440\u043E\u043C\xBB)"
+    speakerColor: {r: 0.95, g: 0.64, b: 0.36, a: 1}
+    isItalic: 0
+    subtitleText: "\u0413\u0420\u041E\u041C \u0421\u041B\u0423\u0428\u0410\u0415\u0422!"
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices:
+    - choiceText: "\u041E\u0433\u043E\u043D\u044C \u043F\u043E 17-\u0412 \u0432 04:00,
+        \u0434\u0435\u0441\u044F\u0442\u044C \u043C\u0438\u043D\u0443\u0442, \u043F\u0435\u0440\u0435\u043B\u0451\u0442
+        200\u043C"
+      nextNodeId: n07b_larin_grom
+      requiredKeywordId: 
+      showLockedWhenMissingKeyword: 0
+      requiredFlag: 0
+      forbiddenFlag: 0
+      flagToSet: 0
+      flagValue: 1
+      logbookNoteToAdd: 
+      endingToTrigger: 0
+    autoNextNodeId: 
+  - nodeId: n07b_larin_grom
+    lineId: 2.3_07b_larin
+    speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"
+    speakerColor: {r: 0.84, g: 0.9, b: 0.95, a: 1}
+    isItalic: 0
+    subtitleText: "\u0413\u0440\u043E\u043C, \u043E\u0433\u043E\u043D\u044C \u043F\u043E
+      \u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0412 \u0432
+      \u0447\u0435\u0442\u044B\u0440\u0435 \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C,
+      \u0434\u0435\u0441\u044F\u0442\u044C \u043C\u0438\u043D\u0443\u0442. \u0418
+      \u043F\u043E\u043F\u0440\u0430\u0432\u043A\u0430 \u0431\u043B\u0438\u0436\u0435
+      \u043D\u0430 \u0434\u0432\u0435\u0441\u0442\u0438 \u043C\u0435\u0442\u0440\u043E\u0432,
+      \u043F\u0435\u0440\u0435\u043B\u0451\u0442."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 0
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: 
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n08b_zharov_direct
+  - nodeId: n08b_zharov_direct
+    lineId: 2.3_08b_zharov
+    speakerName: "\u0416\u0410\u0420\u041E\u0412 (\xAB\u0413\u0440\u043E\u043C\xBB)"
+    speakerColor: {r: 0.95, g: 0.64, b: 0.36, a: 1}
+    isItalic: 0
+    subtitleText: "\u0421\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C-\u0412
+      \u0432 \u0447\u0435\u0442\u044B\u0440\u0435 \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C?
+      \u0410 \u041A\u043E\u0431\u0440\u0430 \u0432 \u043A\u0443\u0440\u0441\u0435?
+      \u2026\u041D\u0443, \u043F\u043E\u0434 \u0442\u0432\u043E\u044E \u043E\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0435\u043D\u043D\u043E\u0441\u0442\u044C,
+      \u041C\u0430\u044F\u043A. \u0414\u0430\u044E."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 7
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: "\u0412\u044B\u0442\u0430\u0449\u0438\u0442\u0435 \u0448\u043D\u0443\u0440\u044B
+      \u0438\u0437 \u043A\u043E\u043C\u043C\u0443\u0442\u0430\u0442\u043E\u0440\u0430
+      (\u041F\u041A\u041C \u2014 \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u043D\u0430
+      \u0431\u0430\u0437\u0443)"
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 04000000
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 1
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 1
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: 
