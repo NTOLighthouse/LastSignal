@@ -1,10 +1,10 @@
 # Unity setup and team workflow
 
-The Unity version for this repository is **6000.6.10f1 (Apple Silicon)**. The playable project lives in `UnityProject/`. The existing Godot project remains isolated in `last-signal/` and must not be moved, converted, or deleted.
+The Unity version for this repository is **6000.6.10f1 (Apple Silicon)**. The playable project lives in `UnityProject/`.
 
 ## Open the project
 
-Open the `UnityProject` folder itself in Unity Hub, not the repository root and not `last-signal`.
+Open the `UnityProject` folder itself in Unity Hub, not the repository root.
 
 Tracked Unity source:
 
@@ -17,7 +17,7 @@ Never add `Library`, `Temp`, `Logs`, `UserSettings`, generated solution files, o
 ## Safe GitHub flow
 
 1. Start from an up-to-date `main` and create one branch per task: `feature/...`, `fix/...`, or `content/...`.
-2. Keep Unity and Godot changes in separate commits. A Unity task should normally touch only `UnityProject/`, root documentation, and root Git settings.
+2. A Unity task should normally touch only `UnityProject/`, root documentation, and root Git settings.
 3. Before committing, let Unity finish importing and confirm the Console has no red errors.
 4. Run **Last Signal → Validate Prototype** and enter Play mode for a short smoke test.
 5. Inspect the file list before every commit. Unity `.meta` files must travel with their matching assets.
