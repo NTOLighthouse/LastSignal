@@ -28,10 +28,14 @@ MonoBehaviour:
   postCallPauseSeconds: 3.5
   distantExplosionMidPostCallPause: 0
   patienceOverrideSeconds: -1
+  isStoryCritical: 1
+  allowOverlapWithActiveCall: 0
+  autoStartWithoutRinging: 0
   requiredFlag: 0
   forbiddenFlag: 0
   requiredCompletedCallId: 
   requiresRadioTuning: 0
+  randomizeRadioFrequency: 0
   targetRadioFrequency01: 0.65
   radioTuningTolerance: 0.09
   pauseAndResumeOnDisconnect: 1
@@ -41,6 +45,7 @@ MonoBehaviour:
   entryNodeId: n01_lisina_call
   nodes:
   - nodeId: n01_lisina_call
+    lineId: 1.5_01_lisina
     speakerName: "\u041B\u0418\u0421\u0418\u041D\u0410 (\xAB\u0420\u043E\u043C\u0430\u0448\u043A\u0430\xBB)"
     speakerColor: {r: 0.94, g: 0.8, b: 0.82, a: 1}
     isItalic: 0
@@ -50,7 +55,10 @@ MonoBehaviour:
       \u043F\u043E\u0436\u0430\u043B\u0443\u0439\u0441\u0442\u0430, \u0441 \u042F\u043A\u043E\u0440\u0435\u043C."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -62,6 +70,11 @@ MonoBehaviour:
       \u0448\u043D\u0443\u0440 \u0432 \u0433\u043D\u0435\u0437\u0434\u043E \xAB\u042F\u043A\u043E\u0440\u044C\xBB)"
     wrongPortHintText: "\u041D\u0443\u0436\u043D\u043E \u0441\u043E\u0435\u0434\u0438\u043D\u0438\u0442\u044C
       \u0441 \u201E\u042F\u043A\u043E\u0440\u0435\u043C\u201C"
+    requirePrimaryConnectedForPatch: 1
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 8
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.25
@@ -75,12 +88,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -89,6 +107,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n02_rudoi_ans
   - nodeId: n02_rudoi_ans
+    lineId: 1.5_02_rudoi
     speakerName: "\u0420\u0423\u0414\u041E\u0419 (\xAB\u042F\u043A\u043E\u0440\u044C\xBB)"
     speakerColor: {r: 0.76, g: 0.82, b: 0.9, a: 1}
     isItalic: 0
@@ -96,7 +115,10 @@ MonoBehaviour:
       \u0421\u043B\u0443\u0448\u0430\u044E."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -105,6 +127,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -118,12 +145,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -132,6 +164,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n03_lisina_bridge
   - nodeId: n03_lisina_bridge
+    lineId: 1.5_03_lisina
     speakerName: "\u041B\u0418\u0421\u0418\u041D\u0410 (\xAB\u0420\u043E\u043C\u0430\u0448\u043A\u0430\xBB)"
     speakerColor: {r: 0.94, g: 0.8, b: 0.82, a: 1}
     isItalic: 0
@@ -144,7 +177,10 @@ MonoBehaviour:
       \u043D\u0435\u0433\u043E \u0447\u0442\u043E-\u0442\u043E \u0432\u0435\u0448\u0430\u0435\u0442\u0435."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -153,6 +189,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -166,12 +207,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -180,6 +226,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n04_rudoi_explosives
   - nodeId: n04_rudoi_explosives
+    lineId: 1.5_04_rudoi
     speakerName: "\u0420\u0423\u0414\u041E\u0419 (\xAB\u042F\u043A\u043E\u0440\u044C\xBB)"
     speakerColor: {r: 0.76, g: 0.82, b: 0.9, a: 1}
     isItalic: 0
@@ -187,7 +234,10 @@ MonoBehaviour:
       \u0427\u0435\u0442\u044B\u0440\u0435\u0441\u0442\u0430 \u043A\u0438\u043B\u043E\u0433\u0440\u0430\u043C\u043C\u043E\u0432."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -196,6 +246,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -209,12 +264,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -223,6 +283,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n05_lisina_ride
   - nodeId: n05_lisina_ride
+    lineId: 1.5_05_lisina
     speakerName: "\u041B\u0418\u0421\u0418\u041D\u0410 (\xAB\u0420\u043E\u043C\u0430\u0448\u043A\u0430\xBB)"
     speakerColor: {r: 0.94, g: 0.8, b: 0.82, a: 1}
     isItalic: 0
@@ -230,7 +291,10 @@ MonoBehaviour:
       \u0435\u0437\u0434\u0438\u0442\u044C."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -239,6 +303,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -252,12 +321,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -266,6 +340,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n06_rudoi_command
   - nodeId: n06_rudoi_command
+    lineId: 1.5_06_rudoi
     speakerName: "\u0420\u0423\u0414\u041E\u0419 (\xAB\u042F\u043A\u043E\u0440\u044C\xBB)"
     speakerColor: {r: 0.76, g: 0.82, b: 0.9, a: 1}
     isItalic: 0
@@ -275,7 +350,10 @@ MonoBehaviour:
       \u041E\u0442 \u041C\u0430\u044F\u043A\u0430."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -284,6 +362,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -297,12 +380,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -311,13 +399,17 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n07_lisina_boy
   - nodeId: n07_lisina_boy
+    lineId: 1.5_07_lisina
     speakerName: "\u041B\u0418\u0421\u0418\u041D\u0410 (\xAB\u0420\u043E\u043C\u0430\u0448\u043A\u0430\xBB)"
     speakerColor: {r: 0.94, g: 0.8, b: 0.82, a: 1}
     isItalic: 0
     subtitleText: "\u041E\u0442 \u044D\u0442\u043E\u0433\u043E \u043C\u0430\u043B\u044C\u0447\u0438\u043A\u0430?"
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -326,6 +418,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -339,12 +436,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -353,6 +455,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n08_rudoi_phrase
   - nodeId: n08_rudoi_phrase
+    lineId: 1.5_08_rudoi
     speakerName: "\u0420\u0423\u0414\u041E\u0419 (\xAB\u042F\u043A\u043E\u0440\u044C\xBB)"
     speakerColor: {r: 0.76, g: 0.82, b: 0.9, a: 1}
     isItalic: 0
@@ -368,7 +471,10 @@ MonoBehaviour:
       \u0417\u0430\u043F\u0438\u0448\u0438\u0442\u0435."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -377,6 +483,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -390,12 +501,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -404,6 +520,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n09_lisina_plea
   - nodeId: n09_lisina_plea
+    lineId: 1.5_09_lisina
     speakerName: "\u041B\u0418\u0421\u0418\u041D\u0410 (\xAB\u0420\u043E\u043C\u0430\u0448\u043A\u0430\xBB)"
     speakerColor: {r: 0.94, g: 0.8, b: 0.82, a: 1}
     isItalic: 0
@@ -415,7 +532,10 @@ MonoBehaviour:
       \u0421\u043F\u0430\u0441\u0438\u0431\u043E."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -427,6 +547,11 @@ MonoBehaviour:
       (\u041F\u041A\u041C \u2014 \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u043D\u0430
       \u0431\u0430\u0437\u0443)"
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -440,12 +565,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: "\u041C\u043E\u0441\u0442: \u201E\u042F\u043A\u043E\u0440\u044E
       \u2014 \u0440\u0430\u0441\u0441\u0432\u0435\u0442\u201C + \u043F\u0430\u0440\u043E\u043B\u044C
       \u0441\u0443\u0442\u043E\u043A"

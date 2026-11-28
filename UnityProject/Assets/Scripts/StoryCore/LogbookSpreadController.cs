@@ -70,6 +70,7 @@ namespace LastSignal.StoryCore
 
         private GameObject _night3StrikeObj;
         private GameObject _reservePanelObj;
+        private GameObject _sealedEnvelopePanelObj;
         private Text _keywordsBodyText;
 
         // Процедурный двусторонний 3D-лист для бесшовного перелистывания
@@ -180,10 +181,24 @@ namespace LastSignal.StoryCore
             }
 
             if (WasLeftMousePressed(out Vector2 mousePos) &&
-                !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) &&
-                IsClickOnBookmark(mousePos))
+                !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
             {
-                SetSpread(currentSpreadIndex == 0 ? 1 : 0, playSound: true);
+                if (currentSpreadIndex == 1 &&
+                    flagsState != null &&
+                    flagsState.CurrentNight >= 3 &&
+                    !flagsState.IsReserveEnvelopeOpened &&
+                    IsClickOnReserveEnvelope(mousePos))
+                {
+                    PlayFlipSound();
+                    flagsState.OpenReserveEnvelope();
+                    RefreshSpread2();
+                    return;
+                }
+
+                if (IsClickOnBookmark(mousePos))
+                {
+                    SetSpread(currentSpreadIndex == 0 ? 1 : 0, playSound: true);
+                }
             }
         }
 
@@ -254,16 +269,24 @@ namespace LastSignal.StoryCore
 
         public void RefreshSpread2()
         {
-            bool reserveUnlocked = flagsState != null && flagsState.ReservePasswordTableUnlocked;
+            bool isNight3 = flagsState != null && flagsState.CurrentNight >= 3;
+            bool envelopeOpened = flagsState != null && flagsState.IsReserveEnvelopeOpened;
+            bool showSealedEnvelope = isNight3 && !envelopeOpened;
+            bool showReserveTable = envelopeOpened || (!isNight3 && flagsState != null && flagsState.ReservePasswordTableUnlocked);
 
             if (_night3StrikeObj != null)
             {
-                _night3StrikeObj.SetActive(reserveUnlocked);
+                _night3StrikeObj.SetActive(isNight3 && envelopeOpened);
+            }
+
+            if (_sealedEnvelopePanelObj != null)
+            {
+                _sealedEnvelopePanelObj.SetActive(showSealedEnvelope);
             }
 
             if (_reservePanelObj != null)
             {
-                _reservePanelObj.SetActive(reserveUnlocked);
+                _reservePanelObj.SetActive(showReserveTable);
             }
 
             if (_keywordsBodyText != null)
@@ -582,12 +605,38 @@ namespace LastSignal.StoryCore
             CreateText(reserveBg.transform, "ResTitle", "РЕЗЕРВНАЯ ТАБЛИЦА (ИЗ КОНВЕРТА · НОЧЬ 3)", 25, FontStyle.Bold,
                 new Color(0.52f, 0.14f, 0.10f, 1f), new Vector2(28, -24), new Vector2(804, 44), TextAnchor.MiddleLeft);
             CreateText(reserveBg.transform, "ResBody",
-                "ПАРОЛЬ:  Уголь\nОТЗЫВ:   Ладога\n\nОсновная таблица захвачена на развалинах «Берёзы».\nВсякий, кто отвечает «Сентябрь», — чужой.",
+                "Ночь 3 (резерв):  Уголь — Ладога\n\nОсновная таблица («Колодец — Сентябрь») отменена.\nВсякий, кто отвечает «Сентябрь», — чужой.",
                 26, FontStyle.Italic, new Color(0.15f, 0.11f, 0.08f, 1f),
                 new Vector2(28, -82), new Vector2(804, 190), TextAnchor.UpperLeft);
 
             _reservePanelObj = reserveBg;
             _reservePanelObj.SetActive(false);
+
+            // Запечатанный конверт с резервной таблицей (лежит в книге в Ночи 3, пока игрок сам не кликнет по нему!)
+            GameObject sealedGo = new GameObject("SealedReserveEnvelope");
+            sealedGo.layer = 5;
+            sealedGo.transform.SetParent(leftCanvas.transform, false);
+            Image sealedImg = sealedGo.AddComponent<Image>();
+            sealedImg.color = new Color(0.76f, 0.66f, 0.49f, 0.98f);
+            RectTransform sealedRt = sealedGo.GetComponent<RectTransform>();
+            sealedRt.anchorMin = new Vector2(0, 1);
+            sealedRt.anchorMax = new Vector2(0, 1);
+            sealedRt.pivot = new Vector2(0, 1);
+            sealedRt.anchoredPosition = new Vector2(72, -736);
+            sealedRt.sizeDelta = new Vector2(860, 290);
+
+            CreateLine(sealedGo.transform, "EnvTop", new Vector2(0, 0), new Vector2(860, 5), new Color(0.45f, 0.34f, 0.20f, 0.95f));
+            CreateLine(sealedGo.transform, "EnvBottom", new Vector2(0, -285), new Vector2(860, 5), new Color(0.45f, 0.34f, 0.20f, 0.95f));
+            CreateLine(sealedGo.transform, "EnvFlap", new Vector2(24, -76), new Vector2(812, 3), new Color(0.56f, 0.20f, 0.14f, 0.78f));
+            CreateText(sealedGo.transform, "EnvTitle", "ЗАПЕЧАТАННЫЙ КОНВЕРТ · СЕКРЕТНО", 26, FontStyle.Bold,
+                new Color(0.48f, 0.14f, 0.10f, 1f), new Vector2(28, -22), new Vector2(804, 44), TextAnchor.MiddleCenter);
+            CreateText(sealedGo.transform, "EnvBody",
+                "РЕЗЕРВНАЯ ТАБЛИЦА ПАРОЛЕЙ\nВскрыть по особому распоряжению штаба\n\n[ Нажмите ЛКМ по конверту, чтобы вскрыть ]",
+                25, FontStyle.Italic, new Color(0.18f, 0.14f, 0.09f, 1f),
+                new Vector2(28, -104), new Vector2(804, 165), TextAnchor.UpperCenter);
+
+            _sealedEnvelopePanelObj = sealedGo;
+            _sealedEnvelopePanelObj.SetActive(false);
 
             // --- СТРАНИЦА 4 (СПРАВА): РАЗЛИНОВАННЫЙ ЖУРНАЛ ОПЕРАТИВНЫХ ЗАПИСЕЙ ---
             Canvas rightCanvas = CreateOffscreenPage(_offscreenRig.transform, "Spread2_Right", new Vector3(1600f, 0f, 0f), _spread2RightRT, spread2RightBaseTexture, out _rightCam);
@@ -717,6 +766,26 @@ namespace LastSignal.StoryCore
             if (mat == null || tex == null) return;
             if (mat.HasProperty(BaseMapId)) mat.SetTexture(BaseMapId, tex);
             if (mat.HasProperty(MainTexId)) mat.SetTexture(MainTexId, tex);
+        }
+
+        private bool IsClickOnReserveEnvelope(Vector2 mousePos)
+        {
+            if (leftPageRenderer == null) return false;
+            Camera cam = interactionCamera != null ? interactionCamera : Camera.main;
+            if (cam == null) return false;
+
+            Ray ray = cam.ScreenPointToRay(mousePos);
+            if (Physics.Raycast(ray, out RaycastHit hit, 10f, ~0, QueryTriggerInteraction.Collide))
+            {
+                if (hit.transform == leftPageRenderer.transform || hit.transform.IsChildOf(leftPageRenderer.transform))
+                {
+                    float py = (1f - hit.textureCoord.y) * TexHeight;
+                    // Нижняя половина левой страницы Разворота II (где приклеен запечатанный конверт)
+                    return py >= 660f && py <= 1120f;
+                }
+            }
+
+            return false;
         }
 
         private bool IsClickOnBookmark(Vector2 mousePos)

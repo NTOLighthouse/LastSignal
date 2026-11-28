@@ -40,15 +40,33 @@ namespace LastSignal.StoryCore
 
     /// <summary>
     /// Опциональные аудиоклипы для динамически собранного сообщения корректировки огня (Звонок 1.3).
-    /// Если клип не назначен — реплика воспроизводится по скорости чтения субтитров.
+    /// Если клип не назначен — пробуется Resources.Load("Voice/" + lineId), затем фоллбэк по скорости чтения.
     /// </summary>
     [Serializable]
     public sealed class FireMissionVoiceVariant
     {
         public string squareCode = "16-Б";
         public bool oneShell = true;
+        public string larinLineId = string.Empty;
         public AudioClip larinClip;
+        public string zharovLineId = string.Empty;
         public AudioClip zharovClip;
+    }
+
+    /// <summary>
+    /// Маршрут исходящего вызова в узле WaitOutgoingPortChoice (Звонки 2.3, 2.4, 2.10):
+    /// при подключении штекера в указанный порт диалог переходит в targetNodeId и запускает фон линии.
+    /// </summary>
+    [Serializable]
+    public sealed class OutgoingPortRouteData
+    {
+        public SubscriberId port = SubscriberId.None;
+        public string targetNodeId = string.Empty;
+        public StoryFlag requiredFlag = StoryFlag.None;
+        public StoryFlag forbiddenFlag = StoryFlag.None;
+        public SubscriberAmbientProfile ambientProfile = SubscriberAmbientProfile.None;
+        public AudioClip ambientClip;
+        [Range(0f, 1f)] public float ambientVolume = 0.25f;
     }
 
     /// <summary>
@@ -62,6 +80,8 @@ namespace LastSignal.StoryCore
         public AudioClip shellWhistleClip;
         [Tooltip("Удар и треск в эфире. Если пусто — процедурный звук.")]
         public AudioClip impactAndCrackleClip;
+        [Tooltip("ID реплики Дёмина для автоподгрузки из Resources/Voice/.")]
+        public string deminCutOffLineId = "1.6_07_demin";
         [Tooltip("Обрывающаяся реплика Дёмина («…Маяк! Маяк, по нам…»).")]
         public AudioClip deminCutOffClip;
         [Tooltip("Белый шум перед резким обрывом (~1.7с). Если пусто — процедурный звук.")]
@@ -83,6 +103,10 @@ namespace LastSignal.StoryCore
         [Tooltip("Уникальное имя узла внутри этого звонка (например: intro, ask_book, password, end).")]
         public string nodeId = "node_01";
 
+        [Header("Озвучка и идентификатор реплики")]
+        [Tooltip("Предсказуемый ID реплики формата '{callId}_{index:00}_{speaker}' (например: '1.1_01_demin'). Если voiceClip не назначен — автоподгрузка из Resources/Voice/{lineId}.")]
+        public string lineId = string.Empty;
+
         [Header("Реплика и звук")]
         public string speakerName = "ДЁМИН";
         public Color speakerColor = new Color(0.96f, 0.78f, 0.44f, 1f);
@@ -94,14 +118,21 @@ namespace LastSignal.StoryCore
         [Tooltip("Текст субтитров. Для кликабельного слова используйте формат [видимый текст|id_слова].")]
         public string subtitleText = string.Empty;
 
-        [Tooltip("Аудиоклип озвучки. Если не назначен — используется скорость чтения субтитров / Fallback Duration.")]
+        [Tooltip("Аудиоклип озвучки. Если не назначен — ищется Resources/Voice/{lineId}, иначе фоллбэк по скорости чтения.")]
         public AudioClip voiceClip;
 
         [Tooltip("Минимальная длительность показа реплики (сек), если озвучка ещё не назначена (0 = авто по длине текста).")]
         [Min(0f)] public float fallbackDuration = 0f;
 
+        [Tooltip("Пауза ДО показа этой реплики (сек, например 1.3с перед ответом Вельского про Дёмина).")]
+        [Min(0f)] public float preLineDelay = 0f;
+
         [Tooltip("Небольшая пауза после завершения реплики перед переходом к следующему узлу.")]
         [Min(0f)] public float postLineDelay = 0.35f;
+
+        [Header("Обновление часов на столе (-1 = не менять)")]
+        public int setClockHour = -1;
+        public int setClockMinute = -1;
 
         [Header("Условие показа (если не выполнено — сразу перейти к skipToNodeId)")]
         public StoryFlag conditionRequiredFlag = StoryFlag.None;
@@ -111,7 +142,7 @@ namespace LastSignal.StoryCore
         [Header("Ожидание действия игрока (опционально)")]
         public DialogueWaitAction waitAction = DialogueWaitAction.None;
 
-        [Tooltip("Для WaitClickSubscriberInBook или WaitConnectPort/WaitDisconnectPort.")]
+        [Tooltip("Для WaitClickSubscriberInBook, WaitConnectPort/DisconnectPort или WaitIncomingRingAnswer.")]
         public SubscriberId expectedSubscriber = SubscriberId.None;
 
         [Tooltip("Для WaitRecordKeywords: список ID слов, которые игрок должен кликнуть в субтитрах.")]
@@ -123,8 +154,20 @@ namespace LastSignal.StoryCore
         [Tooltip("Мягкая подсказка, если игрок воткнул штекер не в то гнездо при WaitConnectPort.")]
         public string wrongPortHintText = string.Empty;
 
+        [Tooltip("Для соединения двух абонентов (1.2, 1.4, 1.5, 2.6): требует, чтобы первый шнур оставался в гнезде звонящего.")]
+        public bool requirePrimaryConnectedForPatch = false;
+
+        [Header("Мульти-порт окно действий (WaitOutgoingPortChoice — Звонки 2.3, 2.4, 2.10)")]
+        public List<OutgoingPortRouteData> outgoingPortRoutes = new List<OutgoingPortRouteData>();
+        [Tooltip("Лимит времени окна действий (сек, 0 = без таймера).")]
+        [Min(0f)] public float actionWindowSeconds = 0f;
+        [Tooltip("Сохранять оставшееся время окна при возврате в этот же хаб после одного из звонков (например, в 2.4).")]
+        public bool shareActionWindowTimer = false;
+        [Tooltip("Куда перейти, если таймер окна действий истёк.")]
+        public string timeoutNextNodeId = string.Empty;
+
         [Header("Подключение/отключение линий на этом узле")]
-        [Tooltip("Если указано — при завершении ожидания WaitConnectPort запускает фон второй линии.")]
+        [Tooltip("Если указано — при завершении ожидания WaitConnectPort или WaitIncomingRingAnswer запускает фон линии.")]
         public SubscriberAmbientProfile secondaryAmbientProfile = SubscriberAmbientProfile.None;
         public AudioClip secondaryAmbientClip;
         [Range(0f, 1f)] public float secondaryAmbientVolume = 0.28f;
@@ -143,8 +186,21 @@ namespace LastSignal.StoryCore
         public string fireMissionFailureNodeId = string.Empty;
         public List<FireMissionVoiceVariant> fireMissionVoiceVariants = new List<FireMissionVoiceVariant>();
 
-        [Header("Кульминация гибели «Берёзы» (Звонок 1.6)")]
+        [Header("Кульминации и скриптовые сцены")]
         public BerezaDeathClimaxData berezaClimax = new BerezaDeathClimaxData();
+        [Tooltip("Звонок 2.9: ранняя концовка «Адрес» (ракета, белая вспышка, чёрный экран, голос Зимы).")]
+        public bool triggerAddressEndingClimax = false;
+        public string addressEndingZimaLineId = "2.9_04_zima";
+        public AudioClip addressEndingZimaClip;
+        [Tooltip("Звонок 2.12: 10–12 секундный обстрел Крутояра (лампы, пыль, балка, ранение Ларина).")]
+        public bool triggerKrutoyarShellingClimax = false;
+        [Tooltip("Звонок 3.8 (04:36): обстрел -> керосинка гаснет, красный аварийный свет, песок, гибель половины ламп.")]
+        public bool trigger0436ShellingClimax = false;
+
+        [Header("Таймер на выбор ответа (например, 20с в кульминации 3.9)")]
+        [Min(0f)] public float choiceTimeoutSeconds = 0f;
+        public string choiceTimeoutNextNodeId = string.Empty;
+        public string choiceTimeoutHintPrefix = string.Empty;
 
         [Header("Реакция книги, флагов и комнаты")]
         [Tooltip("Заметка на полях книги, которую Ларин запишет карандашом в этом узле.")]
@@ -207,6 +263,15 @@ namespace LastSignal.StoryCore
         [Tooltip("Переопределение терпения абонента (0 = взять из настроек ночи, < 0 = бесконечное терпение).")]
         public float patienceOverrideSeconds = 0f;
 
+        [Tooltip("Если включено — звонок сюжетно критичен: при истечении терпения затихает на 3с и снова мигает (без софтлока).")]
+        public bool isStoryCritical = true;
+
+        [Tooltip("Если включено — звонок может начать мигать второй линией, пока игрок ещё говорит по предыдущему звонку.")]
+        public bool allowOverlapWithActiveCall = false;
+
+        [Tooltip("Если включено — событие запускается сразу (без мигания входящей лампы, например обстрел 2.12).")]
+        public bool autoStartWithoutRinging = false;
+
         [Tooltip("Условия запуска этого звонка (опционально).")]
         public StoryFlag requiredFlag = StoryFlag.None;
         public StoryFlag forbiddenFlag = StoryFlag.None;
@@ -215,8 +280,10 @@ namespace LastSignal.StoryCore
         [Header("Настройка частоты на рации (для общей частоты)")]
         [Tooltip("Если включено — голос и шум зависят от положения ручки радиоприёмника.")]
         public bool requiresRadioTuning = false;
+        [Tooltip("Выбирать случайную целевую частоту (0.15..0.85) при старте звонка.")]
+        public bool randomizeRadioFrequency = false;
         [Range(0.05f, 0.95f)] public float targetRadioFrequency01 = 0.65f;
-        [Range(0.03f, 0.25f)] public float radioTuningTolerance = 0.09f;
+        [Range(0.03f, 0.25f)] public float radioTuningTolerance = 0.12f;
 
         [Header("Реакция на выдёргивание штекера")]
         [Tooltip("Если включено — при выдёргивании штекера диалог ставится на паузу и продолжается с того же места после повторного подключения.")]

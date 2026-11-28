@@ -27,6 +27,7 @@ namespace LastSignal.StoryCore
         [Header("Текущий прогресс смены")]
         [SerializeField, Range(0, 3)] private int currentNight = 1;
         [SerializeField] private bool reservePasswordTableUnlocked = false;
+        [SerializeField] private bool isReserveEnvelopeOpened = false;
         [SerializeField] private bool berezaDestroyed = false;
 
         [Header("8 сюжетных флагов (ГДД)")]
@@ -45,14 +46,27 @@ namespace LastSignal.StoryCore
         [Tooltip("О звонке «Зимы» доложено Кобре в ночь 2 — влияет на реплики штаба.")]
         [SerializeField] private bool zimaReported;
 
-        [Tooltip("Адрес «Маяка» НЕ назван фальшивому гонцу «Скворцу» в ночь 2.")]
-        [SerializeField] private bool addressNotRevealed;
+        [Tooltip("Адрес «Маяка» НЕ назван фальшивому гонцу «Скворцу» в ночь 2 (по умолчанию true).")]
+        [SerializeField] private bool addressNotRevealed = true;
 
         [Tooltip("Понял условный сигнал «Шила» («погода лётная») в ночь 3 — батальон цел.")]
         [SerializeField] private bool shiloSignalUnderstood;
 
         [Tooltip("Поверил «Зиме» в ночь 3 — открывает вариант «мост не трогать».")]
         [SerializeField] private bool trustedZima;
+
+        [Header("Дополнительное состояние Ночей 2 и 3")]
+        [SerializeField] private bool reportedSkvoretsToHQ;
+        [SerializeField] private bool hasShiloTankReport;
+        [SerializeField] private bool larinInjured;
+        [SerializeField] private bool kobraTriedIn210;
+        [SerializeField] private bool yozhAmbushed;
+        [SerializeField] private bool bridgeBlownEarly;
+        [SerializeField] private bool order31YozhSent;
+        [SerializeField] private bool order31YakorSent;
+        [SerializeField] private bool order31GromSent;
+        [SerializeField] private bool call33AskedPwd;
+        [SerializeField] private bool call34AskedPwd;
 
         [Header("Записанные слова из субтитров (оперативный журнал)")]
         [SerializeField] private List<RecordedKeywordEntry> recordedKeywords = new List<RecordedKeywordEntry>();
@@ -62,7 +76,11 @@ namespace LastSignal.StoryCore
 
         public int CurrentNight => currentNight;
         public bool ReservePasswordTableUnlocked => reservePasswordTableUnlocked;
+        public bool IsReserveEnvelopeOpened => isReserveEnvelopeOpened;
         public bool BerezaDestroyed => berezaDestroyed;
+        public bool AddressWithheld => addressNotRevealed;
+        public bool LarinInjured => larinInjured;
+        public bool BridgeBlownEarly => bridgeBlownEarly;
         public IReadOnlyList<RecordedKeywordEntry> RecordedKeywords => recordedKeywords;
         public IReadOnlyList<string> CompletedCallIds => completedCallIds;
 
@@ -84,6 +102,9 @@ namespace LastSignal.StoryCore
             public bool addressNotRevealed;
             public bool shiloSignalUnderstood;
             public bool trustedZima;
+            public bool reportedSkvoretsToHQ;
+            public bool hasShiloTankReport;
+            public bool larinInjured;
             public List<RecordedKeywordEntry> keywords = new List<RecordedKeywordEntry>();
         }
 
@@ -99,6 +120,19 @@ namespace LastSignal.StoryCore
                 StoryFlag.AddressNotRevealed => addressNotRevealed,
                 StoryFlag.ShiloSignalUnderstood => shiloSignalUnderstood,
                 StoryFlag.TrustedZima => trustedZima,
+                StoryFlag.ReportedSkvoretsToHQ => reportedSkvoretsToHQ,
+                StoryFlag.HasShiloTankReport => hasShiloTankReport,
+                StoryFlag.LarinInjured => larinInjured,
+                StoryFlag.KobraTriedIn210 => kobraTriedIn210,
+                StoryFlag.YozhAmbushed => yozhAmbushed,
+                StoryFlag.BridgeBlownEarly => bridgeBlownEarly,
+                StoryFlag.Order31YozhSent => order31YozhSent,
+                StoryFlag.Order31YakorSent => order31YakorSent,
+                StoryFlag.Order31GromSent => order31GromSent,
+                StoryFlag.ReserveEnvelopeOpened => isReserveEnvelopeOpened,
+                StoryFlag.BattalionSavedSuccess => CanBattalionReachBridge(),
+                StoryFlag.Call33AskedPwd => call33AskedPwd,
+                StoryFlag.Call34AskedPwd => call34AskedPwd,
                 _ => false
             };
         }
@@ -125,9 +159,46 @@ namespace LastSignal.StoryCore
                 case StoryFlag.AddressNotRevealed: addressNotRevealed = value; break;
                 case StoryFlag.ShiloSignalUnderstood: shiloSignalUnderstood = value; break;
                 case StoryFlag.TrustedZima: trustedZima = value; break;
+                case StoryFlag.ReportedSkvoretsToHQ: reportedSkvoretsToHQ = value; break;
+                case StoryFlag.HasShiloTankReport: hasShiloTankReport = value; break;
+                case StoryFlag.LarinInjured: larinInjured = value; break;
+                case StoryFlag.KobraTriedIn210: kobraTriedIn210 = value; break;
+                case StoryFlag.YozhAmbushed: yozhAmbushed = value; break;
+                case StoryFlag.BridgeBlownEarly: bridgeBlownEarly = value; break;
+                case StoryFlag.Order31YozhSent: order31YozhSent = value; break;
+                case StoryFlag.Order31YakorSent: order31YakorSent = value; break;
+                case StoryFlag.Order31GromSent: order31GromSent = value; break;
+                case StoryFlag.ReserveEnvelopeOpened:
+                    isReserveEnvelopeOpened = value;
+                    if (value) reservePasswordTableUnlocked = true;
+                    break;
+                case StoryFlag.Call33AskedPwd: call33AskedPwd = value; break;
+                case StoryFlag.Call34AskedPwd: call34AskedPwd = value; break;
             }
 
             OnFlagChanged?.Invoke(flag, value);
+        }
+
+        public void OpenReserveEnvelope()
+        {
+            if (isReserveEnvelopeOpened) return;
+            isReserveEnvelopeOpened = true;
+            reservePasswordTableUnlocked = true;
+            OnFlagChanged?.Invoke(StoryFlag.ReserveEnvelopeOpened, true);
+            OnStateResetOrLoaded?.Invoke();
+        }
+
+        public void ResetNight3TransientFlags()
+        {
+            isReserveEnvelopeOpened = false;
+            yozhAmbushed = false;
+            bridgeBlownEarly = false;
+            order31YozhSent = false;
+            order31YakorSent = false;
+            order31GromSent = false;
+            call33AskedPwd = false;
+            call34AskedPwd = false;
+            OnStateResetOrLoaded?.Invoke();
         }
 
         public void SetCurrentNight(int night)
@@ -178,6 +249,10 @@ namespace LastSignal.StoryCore
             };
 
             recordedKeywords.Add(entry);
+            if (!hasShiloTankReport && HasKeyword("sq_18v") && HasKeyword("school_18b"))
+            {
+                SetFlag(StoryFlag.HasShiloTankReport, true);
+            }
             OnKeywordRecorded?.Invoke(entry);
             return true;
         }
@@ -268,6 +343,9 @@ namespace LastSignal.StoryCore
                 addressNotRevealed = addressNotRevealed,
                 shiloSignalUnderstood = shiloSignalUnderstood,
                 trustedZima = trustedZima,
+                reportedSkvoretsToHQ = reportedSkvoretsToHQ,
+                hasShiloTankReport = hasShiloTankReport,
+                larinInjured = larinInjured,
                 keywords = new List<RecordedKeywordEntry>(recordedKeywords)
             };
 
@@ -308,6 +386,10 @@ namespace LastSignal.StoryCore
             addressNotRevealed = data.addressNotRevealed;
             shiloSignalUnderstood = data.shiloSignalUnderstood;
             trustedZima = data.trustedZima;
+            reportedSkvoretsToHQ = data.reportedSkvoretsToHQ;
+            hasShiloTankReport = data.hasShiloTankReport;
+            larinInjured = data.larinInjured;
+            kobraTriedIn210 = false;
             recordedKeywords = data.keywords ?? new List<RecordedKeywordEntry>();
             completedCallIds.Clear();
 
@@ -326,9 +408,21 @@ namespace LastSignal.StoryCore
             sorokaAlive = true;
             romashkaWarned = false;
             zimaReported = false;
-            addressNotRevealed = false;
+            addressNotRevealed = true;
             shiloSignalUnderstood = false;
             trustedZima = false;
+            reportedSkvoretsToHQ = false;
+            hasShiloTankReport = false;
+            larinInjured = false;
+            kobraTriedIn210 = false;
+            yozhAmbushed = false;
+            bridgeBlownEarly = false;
+            order31YozhSent = false;
+            order31YakorSent = false;
+            order31GromSent = false;
+            call33AskedPwd = false;
+            call34AskedPwd = false;
+            isReserveEnvelopeOpened = false;
             recordedKeywords.Clear();
             completedCallIds.Clear();
             OnStateResetOrLoaded?.Invoke();

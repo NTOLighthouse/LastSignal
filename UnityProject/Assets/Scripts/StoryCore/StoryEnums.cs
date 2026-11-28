@@ -21,7 +21,7 @@ namespace LastSignal.StoryCore
     }
 
     /// <summary>
-    /// Восемь сюжетных флагов «да / нет» из ГДД, определяющих реплики и концовки игры.
+    /// Восемь сюжетных флагов «да / нет» из ГДД + вспомогательные флаги ветвлений Ночи 2.
     /// </summary>
     public enum StoryFlag
     {
@@ -33,7 +33,20 @@ namespace LastSignal.StoryCore
         ZimaReported = 5,
         AddressNotRevealed = 6,
         ShiloSignalUnderstood = 7,
-        TrustedZima = 8
+        TrustedZima = 8,
+        ReportedSkvoretsToHQ = 9,
+        HasShiloTankReport = 10,
+        LarinInjured = 11,
+        KobraTriedIn210 = 12,
+        YozhAmbushed = 13,
+        BridgeBlownEarly = 14,
+        Order31YozhSent = 15,
+        Order31YakorSent = 16,
+        Order31GromSent = 17,
+        ReserveEnvelopeOpened = 18,
+        BattalionSavedSuccess = 19,
+        Call33AskedPwd = 20,
+        Call34AskedPwd = 21
     }
 
     /// <summary>
@@ -76,7 +89,9 @@ namespace LastSignal.StoryCore
         WaitTuneRadio = 5,
         WaitRecordKeywords = 6,
         WaitAllPlugsDisconnected = 7,
-        WaitFireMissionAssembly = 8
+        WaitFireMissionAssembly = 8,
+        WaitOutgoingPortChoice = 9,
+        WaitIncomingRingAnswer = 10
     }
 
     /// <summary>
@@ -92,7 +107,18 @@ namespace LastSignal.StoryCore
         ArtilleryBattery = 5,
         NightForestCrickets = 6,
         MedSanBat = 7,
-        BridgeWaterMetal = 8
+        BridgeWaterMetal = 8,
+        TypewriterHQ = 9,
+        RainTarpCough = 10,
+        ZimaTapeRecorder = 11,
+        ForestDistantDogs = 12,
+        BasementEchoChildren = 13,
+        RunningFootstepsWind = 14,
+        FastTypewriterHQ = 15,
+        RainCloseGunfire = 16,
+        EmptyEchoRoom = 17,
+        HeightWindGunfire = 18,
+        TrucksCloseGunfire = 19
     }
 
     /// <summary>
@@ -109,7 +135,15 @@ namespace LastSignal.StoryCore
         OpenReservePasswords = 6,
         TriggerEnding = 7,
         SubtleDistantBoom = 8,
-        ArtilleryShotAndImpact = 9
+        ArtilleryShotAndImpact = 9,
+        HeavyDistantRumbleDust = 10,
+        DistantCannonade = 11,
+        CannonadeSorokaDeath = 12,
+        BridgeExplosion = 13,
+        LighterAndDrag = 14,
+        TankTreadsOverhead = 15,
+        DawnBirdsStart = 16,
+        TwoDistantEastBooms = 17
     }
 
     /// <summary>

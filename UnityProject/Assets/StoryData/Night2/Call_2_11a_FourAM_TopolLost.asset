@@ -1,0 +1,110 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49918525faac31e4fa82ea69d673a9d3, type: 3}
+  m_Name: Call_2_11a_FourAM_TopolLost
+  m_EditorClassIdentifier: Assembly-CSharp::LastSignal.StoryCore.CallScenarioAsset
+  callId: 2.11a_lost
+  callTitle: "2.11. \u0427\u0435\u0442\u044B\u0440\u0435 \u0443\u0442\u0440\u0430
+    \u2014 \xAB\u0422\u043E\u043F\u043E\u043B\u044C\xBB (\u043F\u0440\u043E\u0449\u0430\u043D\u0438\u0435)"
+  nightNumber: 2
+  subscriberPort: 10
+  isPlayerInitiatedOutgoing: 0
+  callerAmbientLoop: {fileID: 0}
+  proceduralAmbientProfile: 16
+  callerAmbientVolume: 0.24
+  scheduledHour: 4
+  scheduledMinute: 10
+  startImmediatelyInSequence: 1
+  delayBeforeRingingSeconds: 2.5
+  postCallPauseSeconds: 3
+  distantExplosionMidPostCallPause: 0
+  patienceOverrideSeconds: 30
+  isStoryCritical: 1
+  allowOverlapWithActiveCall: 0
+  autoStartWithoutRinging: 0
+  requiredFlag: 0
+  forbiddenFlag: 1
+  requiredCompletedCallId: 
+  requiresRadioTuning: 0
+  randomizeRadioFrequency: 0
+  targetRadioFrequency01: 0.65
+  radioTuningTolerance: 0.12
+  pauseAndResumeOnDisconnect: 1
+  treatHangUpAsRefusal: 0
+  flagOnHangUp: 0
+  flagOnHangUpValue: 0
+  entryNodeId: n01_gulko_farewell
+  nodes:
+  - nodeId: n01_gulko_farewell
+    lineId: 2.11_01b_gulko
+    speakerName: "\u0413\u0423\u041B\u042C\u041A\u041E (\xAB\u0422\u043E\u043F\u043E\u043B\u044C\xBB)"
+    speakerColor: {r: 0.88, g: 0.78, b: 0.54, a: 1}
+    isItalic: 1
+    subtitleText: "\u041C\u0430\u044F\u043A\u2026 \u043D\u0435 \u043F\u043E\u0432\u0435\u0440\u0438\u043B
+      \u2014 \u043D\u0443 \u0438 \u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u043E,
+      \u043D\u0430\u0432\u0435\u0440\u043D\u043E. \u0421\u043B\u0443\u0436\u0431\u0430
+      \u0443 \u0442\u0435\u0431\u044F \u0442\u0430\u043A\u0430\u044F. \u041D\u0435
+      \u043A\u0430\u0437\u043D\u0438\u0441\u044C, \u0441\u044B\u043D\u043E\u043A.
+      \u041F\u0440\u043E\u0449\u0430\u0439."
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 1.6
+    postLineDelay: 0.35
+    setClockHour: 4
+    setClockMinute: 10
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 7
+    expectedSubscriber: 0
+    requiredKeywordIds: []
+    actionHintText: "\u0412\u044B\u0442\u0430\u0449\u0438\u0442\u0435 \u0448\u043D\u0443\u0440
+      \u0438\u0437 \u043A\u043E\u043C\u043C\u0443\u0442\u0430\u0442\u043E\u0440\u0430
+      (\u041F\u041A\u041C \u2014 \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u043D\u0430
+      \u0431\u0430\u0437\u0443)"
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 1
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: 

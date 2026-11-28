@@ -271,6 +271,16 @@ namespace LastSignal.StoryCore
         }
 
         /// <summary>
+        /// Сбрасывает все зависшие состояния удержания и отбоя на отключённых портах между звонками.
+        /// </summary>
+        public void ClearAllTransientPortStates()
+        {
+            _pausedHoldPortIds.Clear();
+            _remoteHungUpPortIds.RemoveWhere(id => !_connectedPortIds.Contains(id));
+            RefreshAllLamps();
+        }
+
+        /// <summary>
         /// Переводит порт прерванного звонка в мягкое мигание «на удержании», пока игрок не воткнёт штекер обратно.
         /// Не запускает звонок заново — DialogueRunner сам возобновит его по OnAnyPortConnected.
         /// </summary>
@@ -314,6 +324,26 @@ namespace LastSignal.StoryCore
         {
             _blackoutActive = blackout;
             RefreshAllLamps();
+        }
+
+        /// <summary>
+        /// Вспыхивает одну указанную лампу на заданное время, затем гасит (например, 10-я лампа при гибели «Сороки»).
+        /// </summary>
+        public void FlashSinglePortOnce(SubscriberId port, float durationSeconds = 1.0f)
+        {
+            StartCoroutine(FlashSinglePortRoutine(port, durationSeconds));
+        }
+
+        private System.Collections.IEnumerator FlashSinglePortRoutine(SubscriberId port, float durationSeconds)
+        {
+            int id = (int)port;
+            if (_indicatorByPortId.TryGetValue(id, out PortIndicator ind) && ind != null)
+            {
+                ind.SetState(IndicatorState.Blinking);
+                PlayRelayClick(1.05f, 1.15f);
+                yield return new WaitForSeconds(Mathf.Max(0.2f, durationSeconds));
+                RefreshLampForPort(id);
+            }
         }
 
         /// <summary>

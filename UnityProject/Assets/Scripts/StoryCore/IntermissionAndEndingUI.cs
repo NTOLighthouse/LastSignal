@@ -37,8 +37,13 @@ namespace LastSignal.StoryCore
         [SerializeField] private UnityEngine.UI.Button restartButton;
 
         private Coroutine _activeCoroutine;
+        private Coroutine _flashCoroutine;
         private Action _onRestartCallback;
+        private Action _onSecondaryRestartCallback;
         private bool _isHoldingOpaqueBlack;
+        private UnityEngine.UI.Image _flashOverlayImage;
+        private AudioSource _endingVoiceSource;
+        private UnityEngine.UI.Button _secondaryRestartButton;
 
         public event Action OnContinueRequested;
         public event Action OnRestartRequested;
@@ -127,6 +132,550 @@ namespace LastSignal.StoryCore
                 fadeOutAtEnd,
                 onFinished));
             return _activeCoroutine;
+        }
+
+        /// <summary>
+        /// Кратковременная пульсация затемнения (например, 3-й близкий разрыв прямо над подвалом в 2.12).
+        /// </summary>
+        public void PulseMomentaryBlackout(float totalDuration = 0.75f)
+        {
+            if (_flashCoroutine != null) StopCoroutine(_flashCoroutine);
+            _flashCoroutine = StartCoroutine(FlashOverlayRoutine(Color.black, 0.88f, 0.08f, totalDuration * 0.25f, totalDuration * 0.65f));
+        }
+
+        /// <summary>
+        /// Ранняя концовка «Адрес» (Звонок 2.9): вспышка БЕЛОГО экрана -> ЧЁРНЫЙ экран и тишина ->
+        /// машинопись о гибели Ларина -> голос Зимы «Попали. Запишите время.» -> лист журнала «Скворец. Адрес назван. 02:43» + «Переиграть Ночь 2».
+        /// </summary>
+        public Coroutine ShowAddressEarlyEnding(
+            AudioClip zimaVoiceClip,
+            Action onReplayNight2)
+        {
+            StopActiveRoutine();
+            _activeCoroutine = StartCoroutine(AddressEarlyEndingRoutine(zimaVoiceClip, onReplayNight2));
+            return _activeCoroutine;
+        }
+
+        private IEnumerator AddressEarlyEndingRoutine(AudioClip zimaVoiceClip, Action onReplayNight2)
+        {
+            GameplayInputGate.AcquireBlock(this, hideReticle: true);
+            _onRestartCallback = onReplayNight2;
+
+            // 1. Вспышка БЕЛОГО экрана -> быстрый переход в абсолютный ЧЁРНЫЙ.
+            EnsureFlashOverlay();
+            if (_flashOverlayImage != null)
+            {
+                _flashOverlayImage.gameObject.SetActive(true);
+                _flashOverlayImage.color = Color.white;
+            }
+
+            if (overlayRoot != null) overlayRoot.SetActive(true);
+            if (summaryGroup != null) summaryGroup.SetActive(false);
+            if (typewriterGroup != null) typewriterGroup.SetActive(true);
+            if (typewriterText != null) typewriterText.text = string.Empty;
+            if (overlayCanvasGroup != null)
+            {
+                overlayCanvasGroup.alpha = 1f;
+                overlayCanvasGroup.blocksRaycasts = true;
+                overlayCanvasGroup.interactable = true;
+            }
+
+            yield return WaitUnscaledSeconds(0.18f);
+
+            if (_flashOverlayImage != null)
+            {
+                float t = 0f;
+                while (t < 1f)
+                {
+                    t = Mathf.Clamp01(t + Time.unscaledDeltaTime / 0.55f);
+                    _flashOverlayImage.color = new Color(1f, 1f, 1f, 1f - t);
+                    yield return null;
+                }
+                _flashOverlayImage.gameObject.SetActive(false);
+            }
+
+            // 2. Тишина на чёрном экране -> машинопись.
+            yield return WaitUnscaledSeconds(1.1f);
+
+            const string addressCard =
+                "Узел „Маяк“ прекратил работу в 02:43. Последняя запись в журнале: „Скворец“. Ефрейтор Ларин погиб.";
+
+            int mainCount = 0;
+            if (typewriterText != null)
+            {
+                typewriterText.text = addressCard;
+                typewriterText.ForceMeshUpdate();
+                mainCount = typewriterText.textInfo.characterCount;
+                typewriterText.maxVisibleCharacters = 0;
+
+                float vis = 0f;
+                while (vis < mainCount)
+                {
+                    vis += Time.unscaledDeltaTime * charactersPerSecond;
+                    typewriterText.maxVisibleCharacters = Mathf.Clamp(Mathf.FloorToInt(vis), 0, mainCount);
+                    yield return null;
+                }
+                typewriterText.maxVisibleCharacters = mainCount;
+            }
+
+            yield return WaitUnscaledSeconds(1.2f);
+
+            // 3. Голос Зимы (в сторону): «Попали. Запишите время.»
+            AudioClip resolvedZima = zimaVoiceClip != null ? zimaVoiceClip : Resources.Load<AudioClip>("Voice/2.9_04_zima");
+            if (resolvedZima != null)
+            {
+                EnsureEndingVoiceSource();
+                _endingVoiceSource.Stop();
+                _endingVoiceSource.clip = resolvedZima;
+                _endingVoiceSource.Play();
+            }
+
+            if (typewriterText != null)
+            {
+                typewriterText.text = $"{addressCard}\n\n<size=80%><color=#BFA886><i>ЗИМА: «Попали. Запишите время.»</i></color></size>";
+                typewriterText.ForceMeshUpdate();
+                typewriterText.maxVisibleCharacters = typewriterText.textInfo.characterCount;
+            }
+
+            float waitZima = resolvedZima != null ? Mathf.Max(2.2f, resolvedZima.length + 0.6f) : 3.2f;
+            yield return WaitUnscaledSeconds(waitZima);
+
+            // 4. Экран итогов: лист журнала с одной строкой и кнопка «Переиграть Ночь 2».
+            GameplayInputGate.AcquireBlock(this, hideReticle: false);
+            if (typewriterGroup != null) typewriterGroup.SetActive(false);
+            if (summaryGroup != null) summaryGroup.SetActive(true);
+
+            if (endingTitleText != null) endingTitleText.text = "РАННЯЯ КОНЦОВКА · «АДРЕС»";
+            if (endingSubtitleText != null) endingSubtitleText.text = "Узел „Маяк“ прекратил работу в 02:43. Ефрейтор Ларин погиб.";
+            if (journalRowsText != null)
+            {
+                journalRowsText.text = "ЛИСТ ЖУРНАЛА СВЯЗИ · УЗЕЛ «МАЯК»\n\nСкворец. Адрес назван. 02:43";
+            }
+
+            if (restartButton != null)
+            {
+                TMP_Text btnLabel = restartButton.GetComponentInChildren<TMP_Text>(true);
+                if (btnLabel != null) btnLabel.text = "Переиграть Ночь 2";
+            }
+
+            _activeCoroutine = null;
+        }
+
+        private IEnumerator FlashOverlayRoutine(Color color, float maxAlpha, float fadeIn, float hold, float fadeOut)
+        {
+            EnsureFlashOverlay();
+            if (_flashOverlayImage == null) yield break;
+
+            _flashOverlayImage.gameObject.SetActive(true);
+            float t = 0f;
+            while (t < 1f)
+            {
+                t = Mathf.Clamp01(t + Time.unscaledDeltaTime / Mathf.Max(0.02f, fadeIn));
+                _flashOverlayImage.color = new Color(color.r, color.g, color.b, maxAlpha * t);
+                yield return null;
+            }
+
+            yield return WaitUnscaledSeconds(hold);
+
+            t = 0f;
+            while (t < 1f)
+            {
+                t = Mathf.Clamp01(t + Time.unscaledDeltaTime / Mathf.Max(0.05f, fadeOut));
+                _flashOverlayImage.color = new Color(color.r, color.g, color.b, maxAlpha * (1f - t));
+                yield return null;
+            }
+
+            _flashOverlayImage.gameObject.SetActive(false);
+            _flashCoroutine = null;
+        }
+
+        private void EnsureFlashOverlay()
+        {
+            if (_flashOverlayImage != null) return;
+            GameObject go = new GameObject("ScreenFlashOverlay", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(transform, false);
+            go.transform.SetAsLastSibling();
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            _flashOverlayImage = go.GetComponent<UnityEngine.UI.Image>();
+            _flashOverlayImage.raycastTarget = false;
+            _flashOverlayImage.color = new Color(1f, 1f, 1f, 0f);
+            go.SetActive(false);
+        }
+
+        private void EnsureEndingVoiceSource()
+        {
+            if (_endingVoiceSource == null)
+            {
+                _endingVoiceSource = gameObject.AddComponent<AudioSource>();
+                _endingVoiceSource.playOnAwake = false;
+                _endingVoiceSource.loop = false;
+                _endingVoiceSource.spatialBlend = 0f;
+            }
+        }
+
+        /// <summary>
+        /// Проигрывает полный кинематографический эпилог для любой из 5 основных концовок Ночи 3
+        /// и открывает итоговый лист журнала связи (6 строк судьбы + кнопки «Переиграть Ночь 3» и «Начать с Ночи 1»).
+        /// </summary>
+        public Coroutine PlayMainEndingEpilogueAndSummary(
+            EndingType ending,
+            StoryFlagsState flags,
+            SubtitleDialogueUI subtitleUI,
+            RoomAtmosphereController roomAtmosphere,
+            SwitchboardLineRouter lineRouter,
+            DeskClockController deskClock,
+            Action onReplayNight3,
+            Action onRestartNight1)
+        {
+            StopActiveRoutine();
+            _activeCoroutine = StartCoroutine(MainEndingEpilogueRoutine(
+                ending, flags, subtitleUI, roomAtmosphere, lineRouter, deskClock, onReplayNight3, onRestartNight1));
+            return _activeCoroutine;
+        }
+
+        private IEnumerator MainEndingEpilogueRoutine(
+            EndingType ending,
+            StoryFlagsState flags,
+            SubtitleDialogueUI subtitleUI,
+            RoomAtmosphereController roomAtmosphere,
+            SwitchboardLineRouter lineRouter,
+            DeskClockController deskClock,
+            Action onReplayNight3,
+            Action onRestartNight1)
+        {
+            GameplayInputGate.AcquireBlock(this, hideReticle: true);
+            EnsureEndingVoiceSource();
+
+            Color velskyCol = new Color(0.82f, 0.85f, 0.92f, 1f);
+            Color kobraCol = new Color(0.86f, 0.54f, 0.46f, 1f);
+            Color veraCol = new Color(0.95f, 0.86f, 0.72f, 1f);
+            Color kostrovCol = new Color(0.76f, 0.90f, 0.64f, 1f);
+            Color lisinaCol = new Color(0.94f, 0.80f, 0.82f, 1f);
+            Color zharovCol = new Color(0.95f, 0.64f, 0.36f, 1f);
+            Color mayak2Col = new Color(0.86f, 0.94f, 0.90f, 1f);
+            Color zimaCol = new Color(0.72f, 0.80f, 0.90f, 1f);
+
+            switch (ending)
+            {
+                case EndingType.MayakBurns:
+                {
+                    if (deskClock != null) deskClock.SetClock(6, 10, 0f);
+                    roomAtmosphere?.StartDawnBirdsAndClearShelling();
+                    lineRouter?.ClearAllRingingLines();
+
+                    yield return PlayEpilogueLine(subtitleUI, "ВЕЛЬСКИЙ («Сокол-2»)", velskyCol,
+                        "Маяк, Сокол-два. Время ноль шесть десять. Прямые линии восстановлены. Узел «Маяк» переводится в резерв. Замечаний нет. Отметьте время.",
+                        "ep_mayak_01_velsky");
+
+                    yield return PlayEpilogueLine(subtitleUI, "КОБРА", kobraCol,
+                        "Маяк, Маяк, я Кобра. К тебе идёт смена. Сдашь книгу — и спать. Это приказ. Спасибо, Ларин. Конец связи.",
+                        "ep_mayak_02_kobra");
+
+                    bool sorokaAlive = flags == null || flags.GetFlag(StoryFlag.SorokaAlive);
+                    if (sorokaAlive)
+                    {
+                        yield return PlayEpilogueLine(subtitleUI, "ВЕРА («Сорока»)", veraCol,
+                            "Маяк… Маяк, это Сорока. Митя говорит, батарея садится. У нас тихо. Заречные ушли ночью. Мы выходим из подвала. Тут… рассвет.",
+                            "ep_mayak_03_vera");
+                    }
+                    else
+                    {
+                        lineRouter?.FlashSinglePortOnce(SubscriberId.OpenChannel, 3.0f);
+                        roomAtmosphere?.PlayFrontOneShot(ProceduralRadioAudio.GetWhiteNoiseLoop(), 0.32f, 1f);
+                        yield return WaitUnscaledSeconds(3.0f);
+                    }
+
+                    lineRouter?.SetBlackout(true);
+                    subtitleUI?.HideAll();
+                    yield return FadeToOpaqueBlack(1.2f);
+                    break;
+                }
+
+                case EndingType.OrdersAreOrders:
+                {
+                    roomAtmosphere?.StopNight3ContinuousEffects();
+                    yield return PlayEpilogueLine(subtitleUI, "ВЕЛЬСКИЙ («Сокол-2»)", velskyCol,
+                        "Маяк, Сокол-два. Мост уничтожен вовремя. Заречные остановлены на реке. Командир дивизии представил вас к награде.",
+                        "ep_orders_01_velsky");
+
+                    yield return WaitUnscaledSeconds(0.9f);
+                    lineRouter?.FlashSinglePortOnce(SubscriberId.Yozh, 1.8f);
+                    roomAtmosphere?.PlayFrontOneShot(ProceduralRadioAudio.GetSorokaFlashStatic(), 0.35f, 0.92f);
+
+                    yield return PlayEpilogueLine(subtitleUI, "КОСТРОВ («Ёж»)", kostrovCol,
+                        "…Маяк… как понял…",
+                        "ep_orders_02_kostrov", isItalic: true);
+
+                    yield return PlayEpilogueLine(subtitleUI, "ВЕЛЬСКИЙ («Сокол-2»)", velskyCol,
+                        "Маяк. Вы всё сделали правильно. Я бы хотел, чтобы это что-нибудь меняло. Отметьте время.",
+                        "ep_orders_03_velsky");
+
+                    subtitleUI?.HideAll();
+                    yield return FadeToOpaqueBlack(1.2f);
+                    break;
+                }
+
+                case EndingType.FireOnMyself:
+                {
+                    subtitleUI?.HideAll();
+                    roomAtmosphere?.PlayFrontOneShot(ProceduralRadioAudio.GetIncomingShellWhistle(1.25f), 0.95f, 1f);
+                    yield return WaitUnscaledSeconds(1.2f);
+                    roomAtmosphere?.TriggerCloseExplosion(1.0f);
+                    roomAtmosphere?.StopNight3ContinuousEffects();
+                    lineRouter?.SetBlackout(true);
+
+                    // Белая вспышка -> Чёрный экран
+                    yield return FlashWhiteToBlackRoutine();
+                    yield return WaitUnscaledSeconds(1.1f);
+                    roomAtmosphere?.StartDawnBirdsAndClearShelling();
+
+                    yield return PlayEpilogueLine(subtitleUI, "МАЯК-2", mayak2Col,
+                        "Гром, Гром, я Маяк-два. Проверка связи. Как слышно?",
+                        "ep_fire_01_mayak2");
+
+                    yield return PlayEpilogueLine(subtitleUI, "ЖАРОВ («Гром»)", zharovCol,
+                        "…Слышу хорошо, Маяк. Тут до тебя Матвей сидел. Хорошо работал. Слышу хорошо.",
+                        "ep_fire_02_zharov", isItalic: true);
+
+                    subtitleUI?.HideAll();
+                    yield return ShowBriefEndingTypewriter("Танковая колонна и мост уничтожены. Фронт удержан на реке.", 3.5f);
+                    break;
+                }
+
+                case EndingType.Silence:
+                {
+                    roomAtmosphere?.StopNight3ContinuousEffects();
+                    // Приглушённые голоса из наушников на столе
+                    yield return PlayEpilogueLine(subtitleUI, "КОСТРОВ («Ёж»)", kostrovCol, "Маяк! Маяк, ответь!", "ep_silence_01_kostrov", isItalic: true, maxFallbackDur: 2.2f);
+                    yield return PlayEpilogueLine(subtitleUI, "ЛИСИНА («Ромашка»)", lisinaCol, "Маяк, пожалуйста…", "ep_silence_02_lisina", isItalic: true, maxFallbackDur: 2.1f);
+                    yield return PlayEpilogueLine(subtitleUI, "ЖАРОВ («Гром»)", zharovCol, "МАЯК!", "ep_silence_03_zharov", isItalic: true, maxFallbackDur: 1.7f);
+                    yield return PlayEpilogueLine(subtitleUI, "КОБРА", kobraCol, "Маяк, Маяк, я Кобра. Маяк…", "ep_silence_04_kobra", isItalic: true, maxFallbackDur: 2.4f);
+
+                    subtitleUI?.HideAll();
+                    roomAtmosphere?.SetTotalSilence(true);
+                    yield return FadeToOpaqueBlack(1.6f);
+
+                    yield return ShowBriefEndingTypewriter(
+                        "Узел „Маяк“ прекратил работу в 04:21. Мост захвачен в 05:06. Ефрейтор Ларин числится пропавшим без вести.",
+                        2.5f);
+
+                    yield return PlayEpilogueLine(subtitleUI, "ЗИМА", zimaCol, "…Маяк? …Ушёл. Жаль.", "ep_silence_05_zima", isItalic: true, maxFallbackDur: 2.8f);
+                    subtitleUI?.HideAll();
+                    break;
+                }
+
+                case EndingType.ForeignVoice:
+                {
+                    roomAtmosphere?.StopNight3ContinuousEffects();
+                    lineRouter?.SetBlackout(true);
+                    yield return WaitUnscaledSeconds(0.8f);
+                    lineRouter?.FlashSinglePortOnce(SubscriberId.OpenChannel, 20f);
+
+                    yield return PlayEpilogueLine(subtitleUI, "ЗИМА", zimaCol,
+                        "Маяк. Вы меня слышите? Хорошо. Хочу, чтобы вы знали: майора Зимы не существует. Вы выполняли приказы противника. Не казните себя: книга у вас была хорошая. Вы просто не слушали голоса. Оставайтесь на месте. За вами придут. Вопрос только — кто раньше.",
+                        "ep_foreign_01_zima");
+
+                    subtitleUI?.HideAll();
+                    roomAtmosphere?.PlayFrontOneShot(ProceduralRadioAudio.GetFootstepsAndDoorCreak(), 0.85f, 1f);
+                    yield return WaitUnscaledSeconds(4.2f);
+                    yield return FadeToOpaqueBlack(1.0f);
+                    break;
+                }
+            }
+
+            roomAtmosphere?.SetTotalSilence(false);
+            ShowFinalSummaryWithTwoButtons(ending, flags, onReplayNight3, onRestartNight1);
+            _activeCoroutine = null;
+        }
+
+        private IEnumerator PlayEpilogueLine(
+            SubtitleDialogueUI subtitleUI,
+            string speaker,
+            Color color,
+            string text,
+            string lineId,
+            bool isItalic = false,
+            float maxFallbackDur = 0f)
+        {
+            AudioClip clip = !string.IsNullOrWhiteSpace(lineId) ? Resources.Load<AudioClip>("Voice/" + lineId) : null;
+            float dur = (clip != null && clip.length > 0.05f)
+                ? Mathf.Max(0.25f, clip.length * 0.94f)
+                : (maxFallbackDur > 0.2f ? maxFallbackDur : Mathf.Clamp(text.Length / 24f + 1.15f, 2.2f, 11f));
+
+            if (subtitleUI != null)
+            {
+                subtitleUI.ShowLine(speaker, color, text, null, targetRevealDuration: dur, isItalic: isItalic);
+            }
+
+            if (clip != null && clip.length > 0.05f && _endingVoiceSource != null)
+            {
+                _endingVoiceSource.Stop();
+                _endingVoiceSource.clip = clip;
+                _endingVoiceSource.Play();
+
+                float elapsed = 0f;
+                while (elapsed < clip.length + 0.1f)
+                {
+                    if (WasSkipPressed())
+                    {
+                        _endingVoiceSource.Stop();
+                        subtitleUI?.CompleteLineRevealImmediate();
+                        break;
+                    }
+                    elapsed += Time.unscaledDeltaTime;
+                    if (!_endingVoiceSource.isPlaying && elapsed > 0.25f && (subtitleUI == null || subtitleUI.IsLineRevealFinished))
+                    {
+                        break;
+                    }
+                    yield return null;
+                }
+                _endingVoiceSource.Stop();
+            }
+            else
+            {
+                float rem = dur;
+                while (rem > 0f)
+                {
+                    if (WasSkipPressed())
+                    {
+                        subtitleUI?.CompleteLineRevealImmediate();
+                        break;
+                    }
+                    rem -= Time.unscaledDeltaTime;
+                    yield return null;
+                }
+            }
+
+            yield return WaitUnscaledSeconds(0.45f);
+        }
+
+        private IEnumerator FadeToOpaqueBlack(float duration)
+        {
+            if (overlayRoot != null) overlayRoot.SetActive(true);
+            if (summaryGroup != null) summaryGroup.SetActive(false);
+            if (typewriterGroup != null) typewriterGroup.SetActive(false);
+            if (overlayCanvasGroup != null)
+            {
+                overlayCanvasGroup.blocksRaycasts = true;
+                overlayCanvasGroup.interactable = true;
+                yield return FadeCanvasGroupRoutine(overlayCanvasGroup.alpha, 1f, duration);
+            }
+            _isHoldingOpaqueBlack = true;
+        }
+
+        private IEnumerator FlashWhiteToBlackRoutine()
+        {
+            EnsureFlashOverlay();
+            if (_flashOverlayImage != null)
+            {
+                _flashOverlayImage.gameObject.SetActive(true);
+                _flashOverlayImage.color = Color.white;
+            }
+            if (overlayRoot != null) overlayRoot.SetActive(true);
+            if (summaryGroup != null) summaryGroup.SetActive(false);
+            if (typewriterGroup != null) typewriterGroup.SetActive(false);
+            if (overlayCanvasGroup != null) overlayCanvasGroup.alpha = 1f;
+
+            yield return WaitUnscaledSeconds(0.18f);
+
+            if (_flashOverlayImage != null)
+            {
+                float t = 0f;
+                while (t < 1f)
+                {
+                    t = Mathf.Clamp01(t + Time.unscaledDeltaTime / 0.6f);
+                    _flashOverlayImage.color = new Color(1f, 1f, 1f, 1f - t);
+                    yield return null;
+                }
+                _flashOverlayImage.gameObject.SetActive(false);
+            }
+            _isHoldingOpaqueBlack = true;
+        }
+
+        private IEnumerator ShowBriefEndingTypewriter(string text, float holdSeconds)
+        {
+            if (overlayRoot != null) overlayRoot.SetActive(true);
+            if (summaryGroup != null) summaryGroup.SetActive(false);
+            if (typewriterGroup != null) typewriterGroup.SetActive(true);
+            if (typewriterText != null)
+            {
+                typewriterText.text = text;
+                typewriterText.ForceMeshUpdate();
+                int total = typewriterText.textInfo.characterCount;
+                typewriterText.maxVisibleCharacters = 0;
+                float vis = 0f;
+                while (vis < total)
+                {
+                    if (WasSkipPressed()) break;
+                    vis += Time.unscaledDeltaTime * charactersPerSecond;
+                    typewriterText.maxVisibleCharacters = Mathf.Clamp(Mathf.FloorToInt(vis), 0, total);
+                    yield return null;
+                }
+                typewriterText.maxVisibleCharacters = total;
+            }
+            float rem = holdSeconds;
+            while (rem > 0f)
+            {
+                if (WasSkipPressed()) break;
+                rem -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+        }
+
+        private void ShowFinalSummaryWithTwoButtons(
+            EndingType ending,
+            StoryFlagsState flags,
+            Action onReplayNight3,
+            Action onRestartNight1)
+        {
+            _isHoldingOpaqueBlack = false;
+            _onRestartCallback = onReplayNight3;
+            _onSecondaryRestartCallback = onRestartNight1;
+
+            GameplayInputGate.AcquireBlock(this, hideReticle: false);
+
+            if (overlayRoot != null) overlayRoot.SetActive(true);
+            if (typewriterGroup != null) typewriterGroup.SetActive(false);
+            if (summaryGroup != null) summaryGroup.SetActive(true);
+
+            if (overlayCanvasGroup != null)
+            {
+                overlayCanvasGroup.alpha = 1f;
+                overlayCanvasGroup.blocksRaycasts = true;
+                overlayCanvasGroup.interactable = true;
+            }
+
+            GetEndingHeader(ending, out string title, out string subtitle);
+            if (endingTitleText != null) endingTitleText.text = title;
+            if (endingSubtitleText != null) endingSubtitleText.text = subtitle;
+            if (journalRowsText != null) journalRowsText.text = BuildJournalSummaryText(ending, flags);
+
+            if (restartButton != null)
+            {
+                TMP_Text lbl1 = restartButton.GetComponentInChildren<TMP_Text>(true);
+                if (lbl1 != null) lbl1.text = "Переиграть Ночь 3";
+
+                EnsureSecondaryRestartButton();
+                if (_secondaryRestartButton != null)
+                {
+                    _secondaryRestartButton.gameObject.SetActive(onRestartNight1 != null);
+                }
+            }
+        }
+
+        private void EnsureSecondaryRestartButton()
+        {
+            if (_secondaryRestartButton != null || restartButton == null) return;
+            _secondaryRestartButton = Instantiate(restartButton, restartButton.transform.parent);
+            _secondaryRestartButton.gameObject.name = "RestartNight1Button";
+            TMP_Text lbl = _secondaryRestartButton.GetComponentInChildren<TMP_Text>(true);
+            if (lbl != null) lbl.text = "Начать с Ночи 1";
+            _secondaryRestartButton.onClick.RemoveAllListeners();
+            _secondaryRestartButton.onClick.AddListener(() => _onSecondaryRestartCallback?.Invoke());
         }
 
         public void ShowEndingAndSummary(EndingType ending, StoryFlagsState flags, Action onRestart)
@@ -416,27 +965,27 @@ namespace LastSignal.StoryCore
             switch (ending)
             {
                 case EndingType.MayakBurns:
-                    title = "КОНЦОВКА I · «МАЯК ГОРИТ»";
+                    title = "КОНЦОВКА: МАЯК ГОРИТ";
                     subtitle = "Батальон успел перейти реку. В 06:10 в подвал впервые падает дневной свет.";
                     break;
                 case EndingType.OrdersAreOrders:
-                    title = "КОНЦОВКА II · «ПРИКАЗ ЕСТЬ ПРИКАЗ»";
+                    title = "КОНЦОВКА: ПРИКАЗ ЕСТЬ ПРИКАЗ";
                     subtitle = "Мост уничтожен вовремя. Фронт удержан, но в эфире пусто.";
                     break;
                 case EndingType.FireOnMyself:
-                    title = "КОНЦОВКА III · «ОГОНЬ НА СЕБЯ»";
+                    title = "КОНЦОВКА: ОГОНЬ НА СЕБЯ";
                     subtitle = "Танковая колонна и мост уничтожены. На смену Ларину заступает «Маяк-2».";
                     break;
                 case EndingType.Silence:
-                    title = "КОНЦОВКА IV · «ТИШИНА»";
+                    title = "КОНЦОВКА: ТИШИНА";
                     subtitle = "Узел «Маяк» прекратил работу в 04:21. Ефрейтор Ларин числится пропавшим без вести.";
                     break;
                 case EndingType.ForeignVoice:
-                    title = "КОНЦОВКА V · «ЧУЖОЙ ГОЛОС»";
+                    title = "КОНЦОВКА: ЧУЖОЙ ГОЛОС";
                     subtitle = "Вы выполняли приказы противника. Шаги на лестнице.";
                     break;
                 case EndingType.Address:
-                    title = "РАННЯЯ КОНЦОВКА · «АДРЕС»";
+                    title = "РАННЯЯ КОНЦОВКА: АДРЕС";
                     subtitle = "Узел «Маяк» прекратил работу в 02:43. Ефрейтор Ларин погиб.";
                     break;
                 default:
@@ -451,24 +1000,27 @@ namespace LastSignal.StoryCore
             if (ending == EndingType.Address)
             {
                 return "ЛИСТ ЖУРНАЛА СВЯЗИ · УЗЕЛ «МАЯК»\n\n" +
-                       "Скворец   —   Адрес назван. 02:43.";
+                       "Скворец. Адрес назван. 02:43";
             }
 
-            bool topol = flags != null && flags.GetFlag(StoryFlag.TopolSaved);
-            bool soroka = flags == null || flags.GetFlag(StoryFlag.SorokaAlive);
-            bool romashka = flags != null && flags.GetFlag(StoryFlag.RomashkaWarned);
-            bool shilo = flags != null && flags.GetFlag(StoryFlag.ShiloSignalUnderstood);
-            bool battalionSaved = ending == EndingType.MayakBurns;
+            bool bridgeBlownEarly = flags != null && flags.BridgeBlownEarly;
+            bool battalionSaved = ending == EndingType.MayakBurns && !bridgeBlownEarly;
+            bool topolAlive = flags != null && flags.GetFlag(StoryFlag.TopolSaved) && battalionSaved;
+            bool sorokaAlive = flags == null || flags.GetFlag(StoryFlag.SorokaAlive);
+            bool romashkaAlive = battalionSaved;
+            bool shiloAlive = flags != null && flags.GetFlag(StoryFlag.ShiloSignalUnderstood);
+
+            string Status(bool alive) => alive ? "на связи" : "на связь не выходит";
 
             var sb = new StringBuilder();
             sb.AppendLine("ЛИСТ ЖУРНАЛА СВЯЗИ · УЗЕЛ «МАЯК»");
             sb.AppendLine();
-            sb.AppendLine($"Ёж         —   {(battalionSaved ? "на связи" : "на связь не выходит")}  (Ночь 3)");
-            sb.AppendLine($"Тополь     —   {(topol ? "на связи" : "на связь не выходит")}  (Ночь 2)");
-            sb.AppendLine($"Сорока     —   {(soroka ? "на связи" : "на связь не выходит")}  (Ночь 2)");
-            sb.AppendLine($"Ромашка    —   {(romashka && battalionSaved ? "на связи" : "на связь не выходит")}  (Ночь 2–3)");
-            sb.AppendLine($"Шило       —   {(shilo ? "сигнал понят · на связь не выходит" : "на связь не выходит")}  (Ночь 3)");
-            sb.AppendLine($"Кобра      —   {(battalionSaved ? "на связи" : "на связь не выходит")}  (Ночь 3)");
+            sb.AppendLine($"Ёж         —   {Status(battalionSaved)}   (Ночь 3)");
+            sb.AppendLine($"Тополь     —   {Status(topolAlive)}   (Ночь 2–3)");
+            sb.AppendLine($"Сорока     —   {Status(sorokaAlive)}   (Ночь 2)");
+            sb.AppendLine($"Ромашка    —   {Status(romashkaAlive)}   (Ночь 3)");
+            sb.AppendLine($"Шило       —   {Status(shiloAlive)}   (Ночь 3)");
+            sb.AppendLine($"Кобра      —   {Status(battalionSaved)}   (Ночь 3)");
             return sb.ToString();
         }
 

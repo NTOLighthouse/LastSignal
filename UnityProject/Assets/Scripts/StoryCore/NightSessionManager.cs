@@ -37,8 +37,9 @@ namespace LastSignal.StoryCore
         [SerializeField] private int remainingScheduledCallsCount;
         [SerializeField] private bool nightRunning;
 
-        [Header("События завершения Ночи 1 (для подключения Ночи 2)")]
+        [Header("События завершения ночей (для подключения следующей смены)")]
         [SerializeField] private UnityEngine.Events.UnityEvent onNight1CompletedEvent = new UnityEngine.Events.UnityEvent();
+        [SerializeField] private UnityEngine.Events.UnityEvent onNight2CompletedEvent = new UnityEngine.Events.UnityEvent();
 
         private readonly List<CallScenarioAsset> _pendingIncomingCalls = new List<CallScenarioAsset>();
         private readonly List<CallScenarioAsset> _availableOutgoingCalls = new List<CallScenarioAsset>();
@@ -56,6 +57,7 @@ namespace LastSignal.StoryCore
         public event Action<NightScheduleAsset> OnNightStarted;
         public event Action<NightScheduleAsset> OnNightCompleted;
         public event Action OnNight1Completed;
+        public event Action OnNight2Completed;
         public event Action<EndingType> OnEndingTriggered;
 
         private void OnEnable()
@@ -71,6 +73,7 @@ namespace LastSignal.StoryCore
             {
                 dialogueRunner.OnCallFinished += HandleCallFinished;
                 dialogueRunner.OnEndingRequested += TriggerEnding;
+                dialogueRunner.OnAddressEarlyEndingTriggered += HandleAddressEarlyEnding;
             }
 
             if (headphonesAction != null)
@@ -92,6 +95,7 @@ namespace LastSignal.StoryCore
             {
                 dialogueRunner.OnCallFinished -= HandleCallFinished;
                 dialogueRunner.OnEndingRequested -= TriggerEnding;
+                dialogueRunner.OnAddressEarlyEndingTriggered -= HandleAddressEarlyEnding;
             }
 
             if (headphonesAction != null)
@@ -176,7 +180,11 @@ namespace LastSignal.StoryCore
             if (flagsState != null)
             {
                 flagsState.SetCurrentNight(_currentSchedule.nightNumber);
-                if (_currentSchedule.hasReservePassword)
+                if (_currentSchedule.nightNumber == 3)
+                {
+                    flagsState.ResetNight3TransientFlags();
+                }
+                else if (_currentSchedule.hasReservePassword)
                 {
                     flagsState.UnlockReservePasswordTable();
                 }
@@ -185,11 +193,23 @@ namespace LastSignal.StoryCore
 
             if (roomAtmosphere != null)
             {
-                roomAtmosphere.ApplyNightStage(_currentSchedule.initialRoomStage);
+                if (_currentSchedule.nightNumber == 3)
+                {
+                    roomAtmosphere.ApplyNight3State();
+                }
+                else if (_currentSchedule.nightNumber == 2)
+                {
+                    roomAtmosphere.ApplyNight2State();
+                }
+                else
+                {
+                    roomAtmosphere.ApplyNightStage(_currentSchedule.initialRoomStage);
+                }
             }
 
             if (headphonesAction != null)
             {
+                headphonesAction.ResetActionState();
                 headphonesAction.IsRemovalAllowed = _currentSchedule.allowHeadphonesRemovalEnding;
             }
 
@@ -221,22 +241,26 @@ namespace LastSignal.StoryCore
             }
         }
 
-        /// <summary>
-        /// Отладочный переход напрямую на любой звонок Ночи 1 (индекс 0..5 -> 1.1..1.6).
-        /// Сбрасывает текущие шнуры/титры, настраивает очередь с выбранного звонка и сразу запускает мигание его лампы.
-        /// </summary>
         public void DebugJumpToNight1Call(int callIndex, bool startAtBerezaClimax = false)
         {
-            if (nightSchedules == null || nightSchedules.Count == 0 || nightSchedules[0] == null)
+            DebugJumpToCall(0, callIndex, startAtBerezaClimax ? "bereza_climax" : null);
+        }
+
+        /// <summary>
+        /// Универсальный отладочный переход на любой звонок любой ночи (nightIndex: 0 = Ночь 1, 1 = Ночь 2).
+        /// </summary>
+        public void DebugJumpToCall(int nightIndex, int callIndex, string overrideNodeId = null)
+        {
+            if (nightSchedules == null || nightIndex < 0 || nightIndex >= nightSchedules.Count || nightSchedules[nightIndex] == null)
             {
-                Debug.LogWarning("[NightSessionManager] Night_01_Schedule не назначен.", this);
+                Debug.LogWarning($"[NightSessionManager] Расписание ночи {nightIndex + 1} не назначено.", this);
                 return;
             }
 
-            NightScheduleAsset schedule = nightSchedules[0];
+            NightScheduleAsset schedule = nightSchedules[nightIndex];
             if (schedule.calls == null || callIndex < 0 || callIndex >= schedule.calls.Count)
             {
-                Debug.LogWarning($"[NightSessionManager] Звонок с индексом {callIndex} не найден в Ночи 1.", this);
+                Debug.LogWarning($"[NightSessionManager] Звонок с индексом {callIndex} не найден в Ночи {schedule.nightNumber}.", this);
                 return;
             }
 
@@ -253,7 +277,7 @@ namespace LastSignal.StoryCore
             }
 
             _endingTriggered = false;
-            activeNightIndex = 0;
+            activeNightIndex = nightIndex;
             _currentSchedule = schedule;
 
             intermissionUI?.HideImmediate();
@@ -265,17 +289,42 @@ namespace LastSignal.StoryCore
             _availableOutgoingCalls.Clear();
             _answeredCallQueue.Clear();
 
-            roomAtmosphere?.ApplyNightStage(NightStage.Night1);
-            roomAtmosphere?.SetTotalSilence(false);
+            if (roomAtmosphere != null)
+            {
+                if (schedule.nightNumber == 3) roomAtmosphere.ApplyNight3State();
+                else if (schedule.nightNumber == 2) roomAtmosphere.ApplyNight2State();
+                else roomAtmosphere.ApplyNightStage(schedule.initialRoomStage);
+                roomAtmosphere.SetTotalSilence(false);
+            }
+
+            if (headphonesAction != null)
+            {
+                headphonesAction.ResetActionState();
+                headphonesAction.IsRemovalAllowed = schedule.allowHeadphonesRemovalEnding;
+            }
+
+            if (schedule.nightNumber == 3)
+            {
+                flagsState?.SetCurrentNight(3);
+                spreadController?.RefreshSpread2();
+            }
 
             var lampFlicker = FindFirstObjectByType<KeroseneLampFlicker>();
             if (lampFlicker != null) lampFlicker.IntensityMultiplier = 1f;
 
-            flagsState?.SetCurrentNight(1);
-            deskClock?.SetClock(schedule.startHour, schedule.startMinute, schedule.gameMinutesPerRealSecond);
+            flagsState?.SetCurrentNight(schedule.nightNumber);
+            deskClock?.SetClock(schedule.calls[callIndex].scheduledHour, schedule.calls[callIndex].scheduledMinute, schedule.gameMinutesPerRealSecond);
             deskClock?.SetRunning(true);
 
-            // Наполняем очередь звонками, начиная с callIndex.
+            // Помечаем предыдущие звонки ночи как пройденные (чтобы не блокировали requiredCompletedCallId).
+            for (int i = 0; i < callIndex; i++)
+            {
+                if (schedule.calls[i] != null)
+                {
+                    flagsState?.MarkCallCompleted(schedule.calls[i].callId);
+                }
+            }
+
             for (int i = callIndex; i < schedule.calls.Count; i++)
             {
                 CallScenarioAsset c = schedule.calls[i];
@@ -288,21 +337,64 @@ namespace LastSignal.StoryCore
             nightRunning = true;
             _sequenceCooldownTimer = 0f;
 
-            if (startAtBerezaClimax && callIndex == schedule.calls.Count - 1)
+            if (!string.IsNullOrWhiteSpace(overrideNodeId) || schedule.calls[callIndex].autoStartWithoutRinging)
             {
-                CallScenarioAsset climaxCall = _pendingIncomingCalls[0];
+                CallScenarioAsset targetCall = _pendingIncomingCalls[0];
                 _pendingIncomingCalls.RemoveAt(0);
                 remainingScheduledCallsCount = _pendingIncomingCalls.Count;
-                dialogueRunner?.StartCall(climaxCall, startFromNodeId: "bereza_climax");
+                dialogueRunner?.StartCall(targetCall, startFromNodeId: overrideNodeId);
                 return;
             }
 
-            // Немедленно начинаем мигание целевой лампы.
             TryDispatchScheduledCalls();
         }
 
+        private void HandleAddressEarlyEnding(AudioClip zimaVoiceClip)
+        {
+            if (_endingTriggered) return;
+            _endingTriggered = true;
+            nightRunning = false;
+            deskClock?.SetRunning(false);
+            lineRouter?.ClearAllRingingLines();
+
+            OnEndingTriggered?.Invoke(EndingType.Address);
+
+            if (intermissionUI != null)
+            {
+                intermissionUI.ShowAddressEarlyEnding(zimaVoiceClip, ReplayNight2);
+            }
+        }
+
+        public void ReplayNight2()
+        {
+            if (flagsState != null)
+            {
+                if (!flagsState.LoadNightCheckpoint(2))
+                {
+                    flagsState.SetFlag(StoryFlag.AddressNotRevealed, true);
+                    flagsState.SetFlag(StoryFlag.SorokaAlive, true);
+                    flagsState.SetFlag(StoryFlag.TopolSaved, false);
+                    flagsState.SetFlag(StoryFlag.TanksDestroyed, false);
+                    flagsState.SetFlag(StoryFlag.RomashkaWarned, false);
+                    flagsState.SetFlag(StoryFlag.ZimaReported, false);
+                    flagsState.SetFlag(StoryFlag.ReportedSkvoretsToHQ, false);
+                    flagsState.SetFlag(StoryFlag.HasShiloTankReport, false);
+                    flagsState.SetFlag(StoryFlag.KobraTriedIn210, false);
+                }
+            }
+
+            roomAtmosphere?.SetTotalSilence(false);
+            intermissionUI?.HideImmediate();
+            lineRouter?.ForceReturnAllPlugsHome();
+
+            if (nightSchedules.Count > 1 && nightSchedules[1] != null)
+            {
+                StartNight(1);
+            }
+        }
+
         /// <summary>
-        /// Завершает игру одной из шести концовок ГДД и открывает лист итогов.
+        /// Завершает игру одной из концовок ГДД: проигрывает полный эпилог и открывает лист итогов.
         /// </summary>
         public void TriggerEnding(EndingType ending)
         {
@@ -316,12 +408,60 @@ namespace LastSignal.StoryCore
             deskClock?.SetRunning(false);
             dialogueRunner?.StopCurrentCall(notifyFinished: false);
             lineRouter?.ClearAllRingingLines();
+            if (headphonesAction != null) headphonesAction.IsRemovalAllowed = false;
 
             OnEndingTriggered?.Invoke(ending);
 
             if (intermissionUI != null)
             {
-                intermissionUI.ShowEndingAndSummary(ending, flagsState, RestartFromCurrentNightOrBeginning);
+                if (ending == EndingType.Address)
+                {
+                    intermissionUI.ShowAddressEarlyEnding(null, ReplayNight2);
+                }
+                else
+                {
+                    SubtitleDialogueUI sub = FindFirstObjectByType<SubtitleDialogueUI>(FindObjectsInactive.Include);
+                    intermissionUI.PlayMainEndingEpilogueAndSummary(
+                        ending,
+                        flagsState,
+                        sub,
+                        roomAtmosphere,
+                        lineRouter,
+                        deskClock,
+                        ReplayNight3,
+                        RestartFromCurrentNightOrBeginning);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Отладочный мгновенный запуск любой из 5 основных концовок с текущими StoryFlags в Inspector.
+        /// </summary>
+        public void DebugTriggerEnding(EndingType ending)
+        {
+            _endingTriggered = false;
+            intermissionUI?.HideImmediate();
+            TriggerEnding(ending);
+        }
+
+        public void ReplayNight3()
+        {
+            if (flagsState != null)
+            {
+                if (!flagsState.LoadNightCheckpoint(3))
+                {
+                    flagsState.ResetNight3TransientFlags();
+                }
+            }
+
+            roomAtmosphere?.StopNight3ContinuousEffects();
+            roomAtmosphere?.SetTotalSilence(false);
+            intermissionUI?.HideImmediate();
+            lineRouter?.ForceReturnAllPlugsHome();
+
+            if (nightSchedules.Count > 2 && nightSchedules[2] != null)
+            {
+                StartNight(2);
             }
         }
 
@@ -404,13 +544,24 @@ namespace LastSignal.StoryCore
                     continue;
                 }
 
+                bool canOverlap = candidate.allowOverlapWithActiveCall && activeLines < _currentSchedule.maxSimultaneousIncomingLines;
                 bool readyByTime = candidate.startImmediatelyInSequence
-                    ? (_sequenceCooldownTimer <= 0f && activeLines == 0)
+                    ? (_sequenceCooldownTimer <= 0f && (activeLines == 0 || canOverlap))
                     : IsClockAtOrPast(candidate.scheduledHour, candidate.scheduledMinute);
 
                 if (!readyByTime)
                 {
                     continue;
+                }
+
+                // Скриптовое событие без мигающей лампы (например, обстрел Крутояра 2.12).
+                if (candidate.autoStartWithoutRinging)
+                {
+                    if (activeLines > 0) continue;
+                    _pendingIncomingCalls.RemoveAt(i);
+                    remainingScheduledCallsCount = _pendingIncomingCalls.Count;
+                    dialogueRunner?.StartCall(candidate);
+                    return;
                 }
 
                 if (lineRouter.IsPortRinging(candidate.subscriberPort))
@@ -502,6 +653,13 @@ namespace LastSignal.StoryCore
                 return;
             }
 
+            // Без софтлоков: сюжетно критичный звонок замолкает на 3 секунды и снова настойчиво мигает!
+            if (call.isStoryCritical)
+            {
+                StartCoroutine(ReRingCriticalCallAfterDelayRoutine(call, 3.0f));
+                return;
+            }
+
             if (flagsState != null && call.flagOnHangUp != StoryFlag.None)
             {
                 flagsState.SetFlag(call.flagOnHangUp, call.flagOnHangUpValue);
@@ -509,6 +667,21 @@ namespace LastSignal.StoryCore
 
             flagsState?.MarkCallCompleted(call.callId);
             _sequenceCooldownTimer = 1.0f;
+        }
+
+        private IEnumerator ReRingCriticalCallAfterDelayRoutine(CallScenarioAsset call, float delaySeconds)
+        {
+            yield return new WaitForSeconds(delaySeconds);
+            if (!nightRunning || _endingTriggered || call == null || lineRouter == null)
+            {
+                yield break;
+            }
+
+            float patience = call.patienceOverrideSeconds < 0f
+                ? 0f
+                : (call.patienceOverrideSeconds > 0f ? call.patienceOverrideSeconds : (_currentSchedule != null ? _currentSchedule.defaultPatienceSeconds : 30f));
+
+            lineRouter.BeginIncomingRing(call, patience);
         }
 
         private void HandleNonRingingPortConnected(SubscriberId port)
@@ -621,6 +794,12 @@ namespace LastSignal.StoryCore
             {
                 OnNight1Completed?.Invoke();
                 onNight1CompletedEvent?.Invoke();
+            }
+            else if (finishedSchedule != null && finishedSchedule.nightNumber == 2)
+            {
+                flagsState?.SaveNightCheckpoint(3);
+                OnNight2Completed?.Invoke();
+                onNight2CompletedEvent?.Invoke();
             }
 
             if (hasNextNight)

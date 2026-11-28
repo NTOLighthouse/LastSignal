@@ -23,6 +23,8 @@ namespace LastSignal.StoryCore
 
         [Header("Элементы комнаты (ГДД «Комната по ночам»)")]
         [SerializeField] private GameObject night2CeilingCrack;
+        [SerializeField] private GameObject night2SecondMug;
+        [SerializeField] private GameObject leftHandBandageVisual;
         [SerializeField] private GameObject mapBerezaCrossVisual;
         [SerializeField] private Light kerosenePointLight;
         [SerializeField] private Light roomWarmBounceLight;
@@ -32,6 +34,7 @@ namespace LastSignal.StoryCore
         [Header("Звуки фронта и комнаты (можно подставить свои AudioClip)")]
         [SerializeField] private AudioSource frontAudioSource;
         [SerializeField] private AudioSource roomAmbientSource;
+        [SerializeField] private AudioSource dawnBirdsSource;
         [SerializeField] private AudioClip customMatchStrikeClip;
         [SerializeField] private AudioClip customRoomLampHissClip;
         [SerializeField] private AudioClip customWaterDropClip;
@@ -54,6 +57,11 @@ namespace LastSignal.StoryCore
         private Coroutine _lampIgniteCoroutine;
         private bool _isTotalSilence;
         private float _nextWaterDropTimer = 7f;
+        private bool _night3AmbientBoomsActive;
+        private float _nextNight3BoomTimer = 65f;
+        private bool _post0436ContinuousShelling;
+        private float _nextContinuousBoomTimer = 5f;
+        private float _nextContinuousDustTimer = 0.4f;
 
         public bool IsTotalSilence => _isTotalSilence;
 
@@ -88,11 +96,40 @@ namespace LastSignal.StoryCore
                 return;
             }
 
-            _nextWaterDropTimer -= Time.deltaTime;
+            float dt = Time.deltaTime;
+            _nextWaterDropTimer -= dt;
             if (_nextWaterDropTimer <= 0f)
             {
                 _nextWaterDropTimer = Random.Range(8f, 17f);
                 PlayWaterDrop();
+            }
+
+            if (_post0436ContinuousShelling)
+            {
+                _nextContinuousDustTimer -= dt;
+                if (_nextContinuousDustTimer <= 0f)
+                {
+                    _nextContinuousDustTimer = Random.Range(0.28f, 0.55f);
+                    if (ceilingDustParticles != null) ceilingDustParticles.Emit(Random.Range(4, 9));
+                }
+
+                _nextContinuousBoomTimer -= dt;
+                if (_nextContinuousBoomTimer <= 0f)
+                {
+                    _nextContinuousBoomTimer = Random.Range(4.5f, 8.5f);
+                    PlayBoom(close: false);
+                    if (cameraLook != null) cameraLook.AddTraumaShake(0.16f);
+                }
+            }
+            else if (_night3AmbientBoomsActive)
+            {
+                _nextNight3BoomTimer -= dt;
+                if (_nextNight3BoomTimer <= 0f)
+                {
+                    _nextNight3BoomTimer = Random.Range(60f, 90f);
+                    // Далёкий разрыв на фоне Ночи 3 (до 04:36 камеру НЕ трясёт!)
+                    TriggerSubtleDistantBoom(dustCount: 7f);
+                }
             }
         }
 
@@ -117,6 +154,17 @@ namespace LastSignal.StoryCore
                 night2CeilingCrack.SetActive(isNight2OrLater);
             }
 
+            if (night2SecondMug != null)
+            {
+                night2SecondMug.SetActive(isNight2OrLater);
+            }
+
+            if (leftHandBandageVisual != null)
+            {
+                bool showBandage = stage >= NightStage.Night3 || (flagsState != null && flagsState.LarinInjured);
+                leftHandBandageVisual.SetActive(showBandage);
+            }
+
             if (mapBerezaCrossVisual != null)
             {
                 mapBerezaCrossVisual.SetActive(isNight2OrLater);
@@ -134,8 +182,12 @@ namespace LastSignal.StoryCore
 
             if (stage >= NightStage.Night3 && flagsState != null)
             {
-                flagsState.UnlockReservePasswordTable();
                 spreadController?.RefreshSpread2();
+            }
+
+            if (stage < NightStage.Night3)
+            {
+                StopNight3ContinuousEffects();
             }
 
             ApplyLightingMode(isEmergencyRed);
@@ -145,11 +197,16 @@ namespace LastSignal.StoryCore
                 lineRouter.ClearDamagedPorts();
                 if (isEmergencyRed)
                 {
-                    // По ГДД после 04:36 Ночи 3 половина ламп мертва (оставляем ключевые финальные линии).
+                    // По ТЗ после 04:36 Ночи 3 гаснет половина неиспользуемых ламп;
+                    // остаются живыми: Сокол-2, Ёж, Ромашка, Якорь, Гром, Кобра (+ 10-я для Тополя если жив).
                     lineRouter.SetPortDamaged(SubscriberId.Bereza, true);
                     lineRouter.SetPortDamaged(SubscriberId.Kuznitsa, true);
                     lineRouter.SetPortDamaged(SubscriberId.Shilo, true);
-                    lineRouter.SetPortDamaged(SubscriberId.Romashka, true);
+                    bool topolAlive = flagsState != null && flagsState.GetFlag(StoryFlag.TopolSaved);
+                    if (!topolAlive)
+                    {
+                        lineRouter.SetPortDamaged(SubscriberId.OpenChannel, true);
+                    }
                 }
             }
         }
@@ -195,7 +252,286 @@ namespace LastSignal.StoryCore
                 case RoomEventEffect.ArtilleryShotAndImpact:
                     StartCoroutine(PlayArtilleryShotThenImpactRoutine());
                     break;
+
+                case RoomEventEffect.HeavyDistantRumbleDust:
+                    TriggerHeavyDistantRumbleDust();
+                    break;
+
+                case RoomEventEffect.DistantCannonade:
+                    TriggerDistantCannonade();
+                    break;
+
+                case RoomEventEffect.CannonadeSorokaDeath:
+                    StartCoroutine(PlaySorokaDeathCannonadeRoutine());
+                    break;
+
+                case RoomEventEffect.BridgeExplosion:
+                    PlayFrontOneShot(ProceduralRadioAudio.GetBridgeExplosion(), 0.92f, 1f);
+                    if (keroseneLampFlicker != null) keroseneLampFlicker.TriggerFlameShudder(1.5f);
+                    if (ceilingDustParticles != null) ceilingDustParticles.Emit(36);
+                    if (cameraLook != null) cameraLook.AddTraumaShake(0.45f);
+                    break;
+
+                case RoomEventEffect.LighterAndDrag:
+                    PlayFrontOneShot(ProceduralRadioAudio.GetLighterAndDrag(), 0.65f, 1f);
+                    break;
+
+                case RoomEventEffect.TankTreadsOverhead:
+                    PlayFrontOneShot(ProceduralRadioAudio.GetTankTreadsOverhead(), 0.68f, 1f);
+                    if (ceilingDustParticles != null) ceilingDustParticles.Emit(18);
+                    if (cameraLook != null) cameraLook.AddTraumaShake(0.18f);
+                    break;
+
+                case RoomEventEffect.DawnBirdsStart:
+                    StartDawnBirdsAndClearShelling();
+                    break;
+
+                case RoomEventEffect.TwoDistantEastBooms:
+                    StartCoroutine(TwoDistantBoomsRoutine());
+                    break;
             }
+        }
+
+        /// <summary>
+        /// Состояние комнаты на старте Ночи 3 (03:00):
+        /// тревожно подёргивающаяся керосинка, бинт на левой руке, фоновые далёкие разрывы каждые 60–90с без тряски.
+        /// </summary>
+        [ContextMenu("Применить состояние Ночи 3")]
+        public void ApplyNight3State()
+        {
+            StopNight3ContinuousEffects();
+            ApplyNightStage(NightStage.Night3);
+            if (deskClock != null)
+            {
+                deskClock.SetClock(3, 0, 0.45f);
+            }
+            if (keroseneLampFlicker != null)
+            {
+                keroseneLampFlicker.IntensityMultiplier = 1f;
+                keroseneLampFlicker.AnxiousFlickerMode = true;
+            }
+            if (leftHandBandageVisual != null)
+            {
+                leftHandBandageVisual.SetActive(true);
+            }
+            _night3AmbientBoomsActive = true;
+            _nextNight3BoomTimer = Random.Range(60f, 90f);
+            SetTotalSilence(false);
+        }
+
+        /// <summary>
+        /// 04:36 Обстрел Ночи 3: серия приближающихся разрывов -> вой -> удар -> керосинка гаснет ->
+        /// красный аварийный свет -> постоянная сыпь песка -> половина ламп коммутатора гаснет насовсем.
+        /// </summary>
+        public IEnumerator Play0436ShellingTransitionRoutine(System.Action onMomentaryBlackout = null)
+        {
+            _night3AmbientBoomsActive = false;
+
+            // Серия приближающихся разрывов
+            PlayBoom(close: false);
+            if (keroseneLampFlicker != null) keroseneLampFlicker.TriggerFlameShudder(1.2f);
+            if (ceilingDustParticles != null) ceilingDustParticles.Emit(18);
+            yield return new WaitForSeconds(1.25f);
+
+            PlayBoom(close: true);
+            if (keroseneLampFlicker != null) keroseneLampFlicker.TriggerFlameShudder(1.7f);
+            if (ceilingDustParticles != null) ceilingDustParticles.Emit(36);
+            if (cameraLook != null) cameraLook.AddTraumaShake(0.55f);
+            yield return new WaitForSeconds(1.05f);
+
+            // Нарастающий вой -> сильный удар -> керосиновая лампа гаснет, включается красный аварийный свет!
+            PlayFrontOneShot(ProceduralRadioAudio.GetIncomingShellWhistle(1.05f), 0.90f, 1f);
+            yield return new WaitForSeconds(1.0f);
+
+            PlayBoom(close: true);
+            PlayFrontOneShot(ProceduralRadioAudio.GetFallingBeamCrash(), 0.85f, 1f);
+            if (cameraLook != null) cameraLook.AddTraumaShake(1.0f);
+            if (ceilingDustParticles != null) ceilingDustParticles.Emit(80);
+            onMomentaryBlackout?.Invoke();
+
+            if (keroseneLampFlicker != null)
+            {
+                keroseneLampFlicker.AnxiousFlickerMode = false;
+                keroseneLampFlicker.IntensityMultiplier = 0f;
+            }
+            ApplyNightStage(NightStage.Night3AfterShelling);
+            _post0436ContinuousShelling = true;
+            _nextContinuousBoomTimer = 4.5f;
+            _nextContinuousDustTimer = 0.3f;
+
+            yield return new WaitForSeconds(2.0f);
+        }
+
+        /// <summary>
+        /// Переход к рассвету в концовке «Маяк горит»: грохот и красный свет стихают, впервые слышны птицы.
+        /// </summary>
+        public void StartDawnBirdsAndClearShelling()
+        {
+            _post0436ContinuousShelling = false;
+            _night3AmbientBoomsActive = false;
+
+            if (emergencyRedLight != null) emergencyRedLight.enabled = false;
+            if (roomWarmBounceLight != null)
+            {
+                roomWarmBounceLight.color = new Color(1f, 0.93f, 0.78f, 1f);
+                roomWarmBounceLight.intensity = _normalBounceIntensity * 1.45f;
+            }
+
+            if (dawnBirdsSource == null)
+            {
+                dawnBirdsSource = gameObject.AddComponent<AudioSource>();
+                dawnBirdsSource.playOnAwake = false;
+                dawnBirdsSource.loop = true;
+                dawnBirdsSource.spatialBlend = 0f;
+            }
+            dawnBirdsSource.clip = ProceduralRadioAudio.GetDawnBirdsLoop();
+            dawnBirdsSource.volume = 0.34f;
+            if (!dawnBirdsSource.isPlaying) dawnBirdsSource.Play();
+        }
+
+        public void StopNight3ContinuousEffects()
+        {
+            _night3AmbientBoomsActive = false;
+            _post0436ContinuousShelling = false;
+            if (keroseneLampFlicker != null)
+            {
+                keroseneLampFlicker.AnxiousFlickerMode = false;
+                keroseneLampFlicker.IntensityMultiplier = 1f;
+            }
+            if (dawnBirdsSource != null && dawnBirdsSource.isPlaying)
+            {
+                dawnBirdsSource.Stop();
+            }
+        }
+
+        private IEnumerator TwoDistantBoomsRoutine()
+        {
+            TriggerSubtleDistantBoom(dustCount: 6f);
+            yield return new WaitForSeconds(1.1f);
+            TriggerSubtleDistantBoom(dustCount: 6f);
+        }
+
+        /// <summary>
+        /// Применяет полное состояние подвала и стола на старте Ночи 2:
+        /// часы 22:00, вторая пустая кружка, трещина в потолке, перечёркнутая «Берёза» в книге и на карте.
+        /// </summary>
+        [ContextMenu("Применить состояние Ночи 2")]
+        public void ApplyNight2State()
+        {
+            ApplyNightStage(NightStage.Night2);
+            if (deskClock != null)
+            {
+                deskClock.SetClock(22, 0, 0.45f);
+            }
+            if (keroseneLampFlicker != null)
+            {
+                keroseneLampFlicker.IntensityMultiplier = 1f;
+            }
+            SetTotalSilence(false);
+        }
+
+        /// <summary>
+        /// 2.4 «Зима»: далёкий тяжёлый гул, сыплется пыль с потолка, пламя лампы качается.
+        /// </summary>
+        public void TriggerHeavyDistantRumbleDust()
+        {
+            PlayBoom(close: false);
+            PlayFrontOneShot(ProceduralRadioAudio.GetCannonade(), 0.48f, 0.92f);
+            if (keroseneLampFlicker != null)
+            {
+                keroseneLampFlicker.TriggerFlameShudder(1.15f);
+            }
+            if (ceilingDustParticles != null)
+            {
+                ceilingDustParticles.Emit(24);
+            }
+            if (cameraLook != null)
+            {
+                cameraLook.AddTraumaShake(0.18f);
+            }
+        }
+
+        /// <summary>
+        /// 2.10: далёкая артиллерийская канонада.
+        /// </summary>
+        public void TriggerDistantCannonade()
+        {
+            PlayFrontOneShot(ProceduralRadioAudio.GetCannonade(), 0.56f, 1.0f);
+            if (keroseneLampFlicker != null)
+            {
+                keroseneLampFlicker.TriggerFlameShudder(0.85f);
+            }
+            if (ceilingDustParticles != null)
+            {
+                ceilingDustParticles.Emit(12);
+            }
+        }
+
+        /// <summary>
+        /// 2.10 (Вариант Б — удар по школе): долгая канонада, 10-я лампа вспыхивает на секунду с треском и гаснет.
+        /// </summary>
+        public IEnumerator PlaySorokaDeathCannonadeRoutine()
+        {
+            TriggerDistantCannonade();
+            yield return new WaitForSeconds(1.8f);
+            PlayFrontOneShot(ProceduralRadioAudio.GetSorokaFlashStatic(), 0.72f, 1.0f);
+            if (lineRouter != null)
+            {
+                lineRouter.FlashSinglePortOnce(SubscriberId.OpenChannel, 1.05f);
+            }
+            yield return new WaitForSeconds(1.25f);
+        }
+
+        /// <summary>
+        /// 2.12: заскриптованный обстрел Крутояра (~10–12 секунд):
+        /// все лампы мигают, 1-й разрыв (пламя ложится набок), 2-й ближе (песок + тряска),
+        /// 3-й прямо над подвалом (сильная тряска, падение балки, вспышка пыли), 2 удаляющихся разрыва и тишина.
+        /// </summary>
+        public IEnumerator PlayKrutoyarShellingClimaxRoutine(System.Action onMomentaryBlackoutPulse = null)
+        {
+            lineRouter?.FlashAllAliveLamps();
+
+            // 0..2.2с: низкий нарастающий гул, пыль на столе
+            PlayFrontOneShot(ProceduralRadioAudio.GetCannonade(), 0.35f, 0.78f);
+            if (ceilingDustParticles != null) ceilingDustParticles.Emit(12);
+            yield return new WaitForSeconds(2.0f);
+
+            // 1-й разрыв (пламя лампы ложится набок)
+            PlayBoom(close: false);
+            if (keroseneLampFlicker != null) keroseneLampFlicker.TriggerFlameShudder(1.5f);
+            if (ceilingDustParticles != null) ceilingDustParticles.Emit(22);
+            if (cameraLook != null) cameraLook.AddTraumaShake(0.32f);
+            yield return new WaitForSeconds(2.1f);
+
+            // 2-й разрыв ближе — сыплется песок с потолка, тряска камеры
+            PlayBoom(close: true);
+            if (keroseneLampFlicker != null) keroseneLampFlicker.TriggerFlameShudder(1.8f);
+            if (ceilingDustParticles != null) ceilingDustParticles.Emit(44);
+            if (cameraLook != null) cameraLook.AddTraumaShake(0.68f);
+            yield return new WaitForSeconds(2.0f);
+
+            // 3-й разрыв прямо над подвалом — сильная тряска, вспышка пыли, кратковременное затемнение, падающая балка
+            PlayBoom(close: true);
+            PlayFrontOneShot(ProceduralRadioAudio.GetFallingBeamCrash(), 0.92f, 1.0f);
+            if (keroseneLampFlicker != null) keroseneLampFlicker.TriggerFlameShudder(2.0f);
+            if (ceilingDustParticles != null) ceilingDustParticles.Emit(85);
+            if (cameraLook != null) cameraLook.AddTraumaShake(1.0f);
+            onMomentaryBlackoutPulse?.Invoke();
+            yield return new WaitForSeconds(2.3f);
+
+            // Два удаляющихся разрыва
+            PlayBoom(close: false);
+            if (keroseneLampFlicker != null) keroseneLampFlicker.TriggerFlameShudder(0.7f);
+            yield return new WaitForSeconds(1.4f);
+
+            PlayBoom(close: false);
+            if (ceilingDustParticles != null) ceilingDustParticles.Emit(14);
+            yield return new WaitForSeconds(1.6f);
+
+            // Затишье: пыль в луче лампы, капли воды, коммутатор цел
+            lineRouter?.ClearAllRingingLines();
+            PlayWaterDrop();
+            yield return new WaitForSeconds(0.9f);
         }
 
         /// <summary>
@@ -460,19 +796,29 @@ namespace LastSignal.StoryCore
 
         private void ApplyLightingMode(bool emergencyRed)
         {
+            if (keroseneLampFlicker != null)
+            {
+                keroseneLampFlicker.IntensityMultiplier = emergencyRed ? 0f : 1f;
+            }
+
             if (kerosenePointLight != null)
             {
-                kerosenePointLight.intensity = emergencyRed ? _normalKeroseneIntensity * 0.12f : _normalKeroseneIntensity;
+                kerosenePointLight.intensity = emergencyRed ? 0f : _normalKeroseneIntensity;
             }
 
             if (roomWarmBounceLight != null)
             {
-                roomWarmBounceLight.intensity = emergencyRed ? _normalBounceIntensity * 0.15f : _normalBounceIntensity;
+                roomWarmBounceLight.intensity = emergencyRed ? _normalBounceIntensity * 0.10f : _normalBounceIntensity;
             }
 
             if (emergencyRedLight != null)
             {
                 emergencyRedLight.enabled = emergencyRed;
+                if (emergencyRed)
+                {
+                    emergencyRedLight.color = new Color(1f, 0.12f, 0.08f, 1f);
+                    emergencyRedLight.intensity = Mathf.Max(emergencyRedLight.intensity, 3.2f);
+                }
             }
         }
 

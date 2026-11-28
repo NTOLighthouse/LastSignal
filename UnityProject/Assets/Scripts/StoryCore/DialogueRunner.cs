@@ -1,21 +1,22 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using UnityEngine;
 using LastSignal.SwitchboardSystem;
 
 namespace LastSignal.StoryCore
 {
     /// <summary>
-    /// Исполнитель ветвящихся звонков (CallScenarioAsset).
-    /// Поддерживает:
-    /// - гибкое воспроизведение реплик (AudioClip с ожиданием конца ИЛИ посимвольные субтитры с кликом-пропуском);
-    /// - двойной фон линий (например, Кузница + Кобра, Ёж + Гром, Шило + Кобра, Ромашка + Якорь);
-    /// - кликабельные ключевые слова с анимацией записи карандашом и занесением в журнал;
-    /// - UI сборки корректировки огня для «Грома» (Звонок 1.3);
-    /// - мягкую подсказку при ошибке гнезда;
-    /// - нативную паузу при выдёргивании шнура (и корректный отбой со стороны абонента);
-    /// - заскриптованную кульминацию гибели «Берёзы» (Звонок 1.6) с 10 секундами абсолютной тишины.
+    /// Исполнитель ветвящихся звонков (CallScenarioAsset) для всех ночей.
+    /// - Автоподгрузка озвучки из Resources/Voice/{lineId} если voiceClip == null;
+    /// - Строгая синхронизация скорости печати субтитров с clip.length * 0.94f (с учётом знаков препинания);
+    /// - 1-й клик во время речи допечатывает строку не обрывая голос, 2-й клик останавливает клип и идёт дальше;
+    /// - Поддержка подстройки радио с динамическими помехами в субтитрах (2.3 Тополь, 2.7 Сорока);
+    /// - Мульти-портовые окна исходящих вызовов (2.3, 2.4, 2.10) и входящие обратные звонки (WaitIncomingRingAnswer);
+    /// - Сцены кульминаций: гибель «Берёзы» (1.6), ранняя концовка «Адрес» (2.9), обстрел Крутояра (2.12);
+    /// - ContextMenu ExportVoiceScriptList для экспорта voice_lines_manifest.txt.
     /// </summary>
     public sealed class DialogueRunner : MonoBehaviour
     {
@@ -30,6 +31,7 @@ namespace LastSignal.StoryCore
         [SerializeField] private RoomAtmosphereController roomAtmosphere;
         [SerializeField] private RadioSignalMixer radioSignalMixer;
         [SerializeField] private DeskClockController deskClock;
+        [SerializeField] private IntermissionAndEndingUI intermissionUI;
 
         [Header("Ссылки на предметы комнаты")]
         [SerializeField] private BookInspectController bookInspect;
@@ -47,7 +49,7 @@ namespace LastSignal.StoryCore
         [SerializeField, Range(0f, 1f)] private float voiceVolume = 0.92f;
 
         [Header("Текстовый режим без озвучки")]
-        [Tooltip("Скорость чтения субтитров (символов/сек), если voiceClip не назначен и fallbackDuration == 0.")]
+        [Tooltip("Скорость чтения субтитров (символов/сек), если voiceClip не назначен и в Resources/Voice его нет.")]
         [SerializeField, Min(10f)] private float readingCharsPerSecond = 26f;
 
         [Header("Отладка текущего звонка (только чтение)")]
@@ -64,10 +66,22 @@ namespace LastSignal.StoryCore
         private bool _advanceLineRequested;
         private bool _primaryLineHungUp;
         private bool _isInScriptedClimax;
+        private bool _requirePrimaryForPatch;
         private SubscriberId _expectedSubscriber;
+        private SubscriberId _activeSecondaryPort = SubscriberId.None;
+        private SubscriberId _pausedRequiredPort = SubscriberId.None;
         private string _activeWrongPortHint = string.Empty;
         private readonly List<string> _requiredKeywordsToWait = new List<string>();
         private readonly List<DialogueChoiceData> _visibleChoiceData = new List<DialogueChoiceData>();
+
+        // Состояние мульти-портового окна действий (WaitOutgoingPortChoice)
+        private readonly List<OutgoingPortRouteData> _activePortRoutes = new List<OutgoingPortRouteData>();
+        private OutgoingPortRouteData _triggeredPortRoute;
+        private float _sharedActionWindowRemaining = -1f;
+        private string _sharedActionWindowOwnerNodeId = string.Empty;
+
+        // Входящий обратный звонок внутри сценария (WaitIncomingRingAnswer)
+        private SubscriberId _pendingInternalRingPort = SubscriberId.None;
 
         private bool _fireMissionSubmitted;
         private string _fireMissionSquare;
@@ -80,11 +94,13 @@ namespace LastSignal.StoryCore
 
         public event Action<CallScenarioAsset, bool> OnCallFinished;
         public event Action<EndingType> OnEndingRequested;
+        public event Action<AudioClip> OnAddressEarlyEndingTriggered;
 
         private void Awake()
         {
             if (letterInteraction == null) letterInteraction = FindFirstObjectByType<LetterInteraction>();
             if (deskClock == null) deskClock = FindFirstObjectByType<DeskClockController>();
+            if (intermissionUI == null) intermissionUI = FindFirstObjectByType<IntermissionAndEndingUI>();
 
             EnsureAudioSources();
             if (radioSignalMixer != null)
@@ -137,6 +153,17 @@ namespace LastSignal.StoryCore
             StopCurrentCall(notifyFinished: false);
         }
 
+        private void Update()
+        {
+            if (activeCall != null && subtitleUI != null)
+            {
+                float clarity = (activeCall.requiresRadioTuning && radioSignalMixer != null && !_primaryLineHungUp)
+                    ? radioSignalMixer.SignalClarity01
+                    : 1f;
+                subtitleUI.SetRadioClarity(clarity);
+            }
+        }
+
         public void StartCall(CallScenarioAsset call, string startFromNodeId = null)
         {
             if (call == null)
@@ -151,16 +178,30 @@ namespace LastSignal.StoryCore
             isPausedByDisconnect = false;
             _primaryLineHungUp = false;
             _isInScriptedClimax = false;
+            _requirePrimaryForPatch = false;
+            _activeSecondaryPort = SubscriberId.None;
+            _pausedRequiredPort = SubscriberId.None;
             _advanceLineRequested = false;
+            _sharedActionWindowRemaining = -1f;
+            _sharedActionWindowOwnerNodeId = string.Empty;
+            _pendingInternalRingPort = SubscriberId.None;
             _runToken++;
 
             StartCallerAmbient(call);
 
             if (radioSignalMixer != null)
             {
+                float targetFreq = call.targetRadioFrequency01;
+                if (call.requiresRadioTuning && call.randomizeRadioFrequency)
+                {
+                    var tuner = FindFirstObjectByType<RadioTunerController>();
+                    float currentKnob = tuner != null ? tuner.NormalizedTuning : 0.5f;
+                    targetFreq = PickDistinctRadioFrequency(currentKnob);
+                }
+
                 radioSignalMixer.SetCallTuningProfile(
                     call.requiresRadioTuning,
-                    call.targetRadioFrequency01,
+                    targetFreq,
                     call.radioTuningTolerance);
             }
 
@@ -178,10 +219,15 @@ namespace LastSignal.StoryCore
                 _callCoroutine = null;
             }
 
-            if (finished != null && lineRouter != null)
+            if (lineRouter != null)
             {
-                lineRouter.SetPortOnPausedHold(finished.subscriberPort, false);
+                if (finished != null) lineRouter.SetPortOnPausedHold(finished.subscriberPort, false);
+                if (_activeSecondaryPort != SubscriberId.None) lineRouter.SetPortOnPausedHold(_activeSecondaryPort, false);
+                if (_pausedRequiredPort != SubscriberId.None) lineRouter.SetPortOnPausedHold(_pausedRequiredPort, false);
+                if (_pendingInternalRingPort != SubscriberId.None) lineRouter.SetPortOnPausedHold(_pendingInternalRingPort, false);
+                lineRouter.ClearAllTransientPortStates();
             }
+            _pendingInternalRingPort = SubscriberId.None;
 
             if (_isInScriptedClimax && roomAtmosphere != null)
             {
@@ -195,11 +241,18 @@ namespace LastSignal.StoryCore
             activeWaitAction = DialogueWaitAction.None;
             _primaryLineHungUp = false;
             _isInScriptedClimax = false;
+            _requirePrimaryForPatch = false;
+            _activeSecondaryPort = SubscriberId.None;
+            _pausedRequiredPort = SubscriberId.None;
             _selectedChoiceIndex = -1;
             _waitConditionSatisfied = false;
             _advanceLineRequested = false;
             _activeWrongPortHint = string.Empty;
             _requiredKeywordsToWait.Clear();
+            _activePortRoutes.Clear();
+            _triggeredPortRoute = null;
+            _sharedActionWindowRemaining = -1f;
+            _sharedActionWindowOwnerNodeId = string.Empty;
 
             StopSource(voiceAudioSource);
             StopSource(callerAmbientSource);
@@ -213,6 +266,7 @@ namespace LastSignal.StoryCore
 
             if (subtitleUI != null)
             {
+                subtitleUI.SetRadioClarity(1f);
                 subtitleUI.HideAll();
             }
 
@@ -220,6 +274,155 @@ namespace LastSignal.StoryCore
             {
                 OnCallFinished?.Invoke(finished, hungUpEarly);
             }
+        }
+
+        /// <summary>
+        /// Экспортирует полный список всех озвучиваемых реплик Ночи 1 и Ночи 2 в корень проекта
+        /// в файл voice_lines_manifest.txt формата: lineId | speaker | text
+        /// </summary>
+        [ContextMenu("ExportVoiceScriptList")]
+        public void ExportVoiceScriptList()
+        {
+            var calls = new List<CallScenarioAsset>();
+
+#if UNITY_EDITOR
+            string[] guids = UnityEditor.AssetDatabase.FindAssets("t:CallScenarioAsset");
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guids[i]);
+                CallScenarioAsset asset = UnityEditor.AssetDatabase.LoadAssetAtPath<CallScenarioAsset>(path);
+                if (asset != null) calls.Add(asset);
+            }
+#else
+            var nsm = FindFirstObjectByType<NightSessionManager>();
+            if (nsm != null && nsm.CurrentSchedule != null && nsm.CurrentSchedule.calls != null)
+            {
+                calls.AddRange(nsm.CurrentSchedule.calls);
+            }
+#endif
+
+            calls.Sort((a, b) =>
+            {
+                int cmpNight = a.nightNumber.CompareTo(b.nightNumber);
+                if (cmpNight != 0) return cmpNight;
+                return CompareCallIds(a.callId, b.callId);
+            });
+
+            var sb = new StringBuilder();
+            sb.AppendLine("# Last Signal — Voice Lines Manifest");
+            sb.AppendLine("# Format: lineId | speaker | text");
+            sb.AppendLine("# Place generated .wav/.ogg files into Assets/Resources/Voice/<lineId>.wav");
+            sb.AppendLine();
+
+            int lineCount = 0;
+            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (int c = 0; c < calls.Count; c++)
+            {
+                CallScenarioAsset call = calls[c];
+                if (call == null || call.nodes == null) continue;
+
+                sb.AppendLine($"=== {call.callTitle} (Night {call.nightNumber}) ===");
+                for (int n = 0; n < call.nodes.Count; n++)
+                {
+                    DialogueNodeData node = call.nodes[n];
+                    if (node == null) continue;
+
+                    if (!string.IsNullOrWhiteSpace(node.subtitleText))
+                    {
+                        string id = !string.IsNullOrWhiteSpace(node.lineId)
+                            ? node.lineId.Trim()
+                            : $"{call.callId}_{n + 1:00}_{SanitizeSpeakerKey(node.speakerName)}";
+                        string cleanText = StripKeywordMarkup(node.subtitleText).Replace("\r", " ").Replace("\n", " ");
+                        if (seenIds.Add(id))
+                        {
+                            sb.AppendLine($"{id} | {node.speakerName} | {cleanText}");
+                            lineCount++;
+                        }
+                    }
+
+                    if (node.fireMissionVoiceVariants != null && node.fireMissionVoiceVariants.Count > 0)
+                    {
+                        for (int v = 0; v < node.fireMissionVoiceVariants.Count; v++)
+                        {
+                            var vr = node.fireMissionVoiceVariants[v];
+                            if (vr == null) continue;
+                            string sqWords = SquareCodeToWords(vr.squareCode);
+                            string ammoLarin = vr.oneShell ? "один снаряд" : "три снаряда";
+                            string ammoZharov = vr.oneShell ? "один" : "три";
+
+                            if (!string.IsNullOrWhiteSpace(vr.larinLineId) && seenIds.Add(vr.larinLineId))
+                            {
+                                sb.AppendLine($"{vr.larinLineId} | ЛАРИН («Маяк») | Гром, я Маяк. Пристрелочный, квадрат {sqWords}, {ammoLarin}.");
+                                lineCount++;
+                            }
+                            if (!string.IsNullOrWhiteSpace(vr.zharovLineId) && seenIds.Add(vr.zharovLineId))
+                            {
+                                sb.AppendLine($"{vr.zharovLineId} | ЖАРОВ («Гром») | Повторяю: {sqWords}, {ammoZharov}, пристрелочный. Так? Даю!");
+                                lineCount++;
+                            }
+                        }
+                    }
+
+                    if (node.berezaClimax != null && node.berezaClimax.enabled)
+                    {
+                        string id = !string.IsNullOrWhiteSpace(node.berezaClimax.deminCutOffLineId)
+                            ? node.berezaClimax.deminCutOffLineId
+                            : "1.6_07_demin";
+                        if (seenIds.Add(id))
+                        {
+                            sb.AppendLine($"{id} | ДЁМИН («Берёза») | …Маяк! Маяк, по нам…");
+                            lineCount++;
+                        }
+                    }
+
+                    if (node.triggerAddressEndingClimax)
+                    {
+                        string id = !string.IsNullOrWhiteSpace(node.addressEndingZimaLineId)
+                            ? node.addressEndingZimaLineId
+                            : "2.9_04_zima";
+                        if (seenIds.Add(id))
+                        {
+                            sb.AppendLine($"{id} | ЗИМА | Попали. Запишите время.");
+                            lineCount++;
+                        }
+                    }
+                }
+                sb.AppendLine();
+            }
+
+            // Добавляем все реплики 5 основных эпилогов Ночи 3
+            sb.AppendLine("=== ЭПИЛОГИ НОЧИ 3 (5 КОНЦОВОК) ===");
+            (string id, string spk, string txt)[] epilogueLines =
+            {
+                ("ep_mayak_01_velsky",  "ВЕЛЬСКИЙ («Сокол-2»)", "Маяк, Сокол-два. Время ноль шесть десять. Прямые линии восстановлены. Узел «Маяк» переводится в резерв. Замечаний нет. Отметьте время."),
+                ("ep_mayak_02_kobra",   "КОБРА",                "Маяк, Маяк, я Кобра. К тебе идёт смена. Сдашь книгу — и спать. Это приказ. Спасибо, Ларин. Конец связи."),
+                ("ep_mayak_03_vera",    "ВЕРА («Сорока»)",      "Маяк… Маяк, это Сорока. Митя говорит, батарея садится. У нас тихо. Заречные ушли ночью. Мы выходим из подвала. Тут… рассвет."),
+                ("ep_orders_01_velsky", "ВЕЛЬСКИЙ («Сокол-2»)", "Маяк, Сокол-два. Мост уничтожен вовремя. Заречные остановлены на реке. Командир дивизии представил вас к награде."),
+                ("ep_orders_02_kostrov","КОСТРОВ («Ёж»)",       "…Маяк… как понял…"),
+                ("ep_orders_03_velsky", "ВЕЛЬСКИЙ («Сокол-2»)", "Маяк. Вы всё сделали правильно. Я бы хотел, чтобы это что-нибудь меняло. Отметьте время."),
+                ("ep_fire_01_mayak2",   "МАЯК-2",               "Гром, Гром, я Маяк-два. Проверка связи. Как слышно?"),
+                ("ep_fire_02_zharov",   "ЖАРОВ («Гром»)",       "…Слышу хорошо, Маяк. Тут до тебя Матвей сидел. Хорошо работал. Слышу хорошо."),
+                ("ep_silence_01_kostrov","КОСТРОВ («Ёж»)",      "Маяк! Маяк, ответь!"),
+                ("ep_silence_02_lisina", "ЛИСИНА («Ромашка»)",  "Маяк, пожалуйста…"),
+                ("ep_silence_03_zharov", "ЖАРОВ («Гром»)",      "МАЯК!"),
+                ("ep_silence_04_kobra",  "КОБРА",               "Маяк, Маяк, я Кобра. Маяк…"),
+                ("ep_silence_05_zima",   "ЗИМА",                "…Маяк? …Ушёл. Жаль."),
+                ("ep_foreign_01_zima",   "ЗИМА",                "Маяк. Вы меня слышите? Хорошо. Хочу, чтобы вы знали: майора Зимы не существует. Вы выполняли приказы противника. Не казните себя: книга у вас была хорошая. Вы просто не слушали голоса. Оставайтесь на месте. За вами придут. Вопрос только — кто раньше.")
+            };
+            for (int e = 0; e < epilogueLines.Length; e++)
+            {
+                if (seenIds.Add(epilogueLines[e].id))
+                {
+                    sb.AppendLine($"{epilogueLines[e].id} | {epilogueLines[e].spk} | {epilogueLines[e].txt}");
+                    lineCount++;
+                }
+            }
+
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string outputPath = Path.Combine(projectRoot, "voice_lines_manifest.txt");
+            File.WriteAllText(outputPath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            Debug.Log($"[DialogueRunner] Экспортировано {lineCount} реплик в {outputPath}", this);
         }
 
         private IEnumerator RunCallRoutine(CallScenarioAsset call, int token, string startFromNodeId)
@@ -241,7 +444,20 @@ namespace LastSignal.StoryCore
                     continue;
                 }
 
-                // 0. Специальный заскриптованный узел кульминации гибели «Берёзы» (Звонок 1.6).
+                // Обновление часов на столе (если задано узлом).
+                if (current.setClockHour >= 0 && current.setClockMinute >= 0 && deskClock != null)
+                {
+                    deskClock.SetClock(current.setClockHour, current.setClockMinute, 0.45f);
+                }
+
+                // Пауза до реплики (если задана).
+                if (current.preLineDelay > 0.01f)
+                {
+                    yield return WaitPausableSeconds(current.preLineDelay, token);
+                    if (token != _runToken) yield break;
+                }
+
+                // 0A. Кульминация гибели «Берёзы» (Звонок 1.6).
                 if (current.berezaClimax != null && current.berezaClimax.enabled)
                 {
                     yield return RunBerezaDeathClimaxRoutine(current.berezaClimax, token);
@@ -250,26 +466,56 @@ namespace LastSignal.StoryCore
                     continue;
                 }
 
-                // 1. Показываем субтитры с посимвольным появлением (синхронизированным с длительностью реплики).
+                // 0B. Ранняя концовка «Адрес» (Звонок 2.9).
+                if (current.triggerAddressEndingClimax)
+                {
+                    yield return RunAddressEarlyEndingClimaxRoutine(current, token);
+                    yield break;
+                }
+
+                // 0C. Заскриптованный обстрел Крутояра (Звонок 2.12).
+                if (current.triggerKrutoyarShellingClimax)
+                {
+                    yield return RunKrutoyarShellingClimaxRoutine(token);
+                    if (token != _runToken) yield break;
+                    current = call.FindNode(current.autoNextNodeId);
+                    continue;
+                }
+
+                // 0D. Обстрел 04:36 Ночи 3 -> керосинка гаснет, красный аварийный свет, половина ламп мертва.
+                if (current.trigger0436ShellingClimax)
+                {
+                    yield return Run0436ShellingClimaxRoutine(token);
+                    if (token != _runToken) yield break;
+                    current = call.FindNode(current.autoNextNodeId);
+                    continue;
+                }
+
+                // 1. Показываем субтитры и подгружаем озвучку (explicit voiceClip -> Resources/Voice/{lineId} -> fallback).
+                AudioClip resolvedClip = ResolveVoiceClip(current.voiceClip, current.lineId);
                 bool hasSubtitle = !string.IsNullOrWhiteSpace(current.subtitleText);
+
                 if (subtitleUI != null && hasSubtitle)
                 {
                     subtitleUI.HideChoices();
                     subtitleUI.HideFireMissionAssembly();
-                    float expectedDur = ComputeLineDuration(current);
+                    float revealDuration = (resolvedClip != null && resolvedClip.length > 0.05f)
+                        ? Mathf.Max(0.25f, resolvedClip.length * 0.94f)
+                        : ComputeFallbackLineDuration(current);
+
                     subtitleUI.ShowLine(
                         current.speakerName,
                         current.speakerColor,
                         current.subtitleText,
                         id => flagsState != null && flagsState.HasKeyword(id),
-                        targetRevealDuration: expectedDur,
+                        targetRevealDuration: revealDuration,
                         isItalic: current.isItalic);
                 }
 
-                // 2. Проигрываем озвучку (или ждём скорость чтения с поддержкой клика по субтитрам).
-                if (hasSubtitle || current.voiceClip != null)
+                // 2. Проигрываем озвучку (или ждём скорость чтения с поддержкой кликов).
+                if (hasSubtitle || resolvedClip != null)
                 {
-                    yield return PlayVoiceOrWaitRoutine(current, token);
+                    yield return PlayVoiceOrWaitRoutine(current, resolvedClip, token);
                     if (token != _runToken) yield break;
                 }
 
@@ -284,7 +530,7 @@ namespace LastSignal.StoryCore
                     yield break;
                 }
 
-                // 4. Специальный режим сборки сообщения для «Грома» (Звонок 1.3).
+                // 4A. Специальный режим сборки сообщения для «Грома» (Звонок 1.3).
                 if (current.waitAction == DialogueWaitAction.WaitFireMissionAssembly)
                 {
                     string nextAfterFireMission = null;
@@ -294,26 +540,60 @@ namespace LastSignal.StoryCore
                     continue;
                 }
 
-                // 5. Ожидание игрового действия (если задано).
-                if (current.waitAction != DialogueWaitAction.None)
+                // 4B. Мульти-портовое окно исходящих действий (Звонки 2.3, 2.4, 2.10).
+                if (current.waitAction == DialogueWaitAction.WaitOutgoingPortChoice)
+                {
+                    string nextAfterHub = null;
+                    yield return RunOutgoingPortChoiceHubRoutine(current, token, nextId => nextAfterHub = nextId);
+                    if (token != _runToken) yield break;
+                    current = call.FindNode(nextAfterHub);
+                    continue;
+                }
+
+                // 4C. Внутренний входящий звонок прямо посреди сценария (2.4 Ромашка, 2.10 Кобра, 2.12 Сокол-2).
+                if (current.waitAction == DialogueWaitAction.WaitIncomingRingAnswer)
+                {
+                    yield return WaitForInternalIncomingRingRoutine(current, token);
+                    if (token != _runToken) yield break;
+                }
+                // 5. Обычное ожидание игрового действия (книга, штекер, радио, ключевые слова, отключение всех шнуров).
+                else if (current.waitAction != DialogueWaitAction.None)
                 {
                     yield return WaitForGameplayActionRoutine(current, token);
                     if (token != _runToken) yield break;
 
-                    // Если подключили вторую линию — запускаем её фоновый звук.
-                    if (current.waitAction == DialogueWaitAction.WaitConnectPort &&
-                        (current.secondaryAmbientClip != null || current.secondaryAmbientProfile != SubscriberAmbientProfile.None))
+                    if (current.waitAction == DialogueWaitAction.WaitConnectPort)
                     {
-                        StartSecondaryAmbient(current.secondaryAmbientClip, current.secondaryAmbientProfile, current.secondaryAmbientVolume);
+                        if (current.expectedSubscriber != SubscriberId.None)
+                        {
+                            _activeSecondaryPort = current.expectedSubscriber;
+                        }
+                        if (current.secondaryAmbientClip != null || current.secondaryAmbientProfile != SubscriberAmbientProfile.None)
+                        {
+                            StartSecondaryAmbient(current.secondaryAmbientClip, current.secondaryAmbientProfile, current.secondaryAmbientVolume);
+                        }
                     }
                 }
 
-                // 6. Варианты ответа Ларина.
+                // 6. Варианты ответа Ларина (с опциональным видимым таймером, например 20с в 3.9).
                 if (current.choices != null && current.choices.Count > 0)
                 {
                     DialogueChoiceData chosen = null;
-                    yield return WaitForPlayerChoiceRoutine(current.choices, token, c => chosen = c);
+                    bool timedOut = false;
+                    yield return WaitForPlayerChoiceRoutine(
+                        current.choices,
+                        token,
+                        current.choiceTimeoutSeconds,
+                        current.choiceTimeoutHintPrefix,
+                        c => chosen = c,
+                        () => timedOut = true);
                     if (token != _runToken) yield break;
+
+                    if (timedOut && !string.IsNullOrWhiteSpace(current.choiceTimeoutNextNodeId))
+                    {
+                        current = call.FindNode(current.choiceTimeoutNextNodeId);
+                        continue;
+                    }
 
                     if (chosen != null)
                     {
@@ -338,15 +618,8 @@ namespace LastSignal.StoryCore
                 // 7. Короткая пауза перед следующей репликой.
                 if (current.postLineDelay > 0.01f)
                 {
-                    float remaining = current.postLineDelay;
-                    while (remaining > 0f && token == _runToken)
-                    {
-                        if (!isPausedByDisconnect)
-                        {
-                            remaining -= Time.deltaTime;
-                        }
-                        yield return null;
-                    }
+                    yield return WaitPausableSeconds(current.postLineDelay, token);
+                    if (token != _runToken) yield break;
                 }
 
                 current = call.FindNode(current.autoNextNodeId);
@@ -363,19 +636,29 @@ namespace LastSignal.StoryCore
             }
         }
 
-        private float ComputeLineDuration(DialogueNodeData node)
+        private static AudioClip ResolveVoiceClip(AudioClip explicitClip, string lineId)
         {
-            if (node.voiceClip != null)
+            if (explicitClip != null)
             {
-                return node.voiceClip.length;
+                return explicitClip;
             }
 
+            if (!string.IsNullOrWhiteSpace(lineId))
+            {
+                return Resources.Load<AudioClip>("Voice/" + lineId.Trim());
+            }
+
+            return null;
+        }
+
+        private float ComputeFallbackLineDuration(DialogueNodeData node)
+        {
             if (node.fallbackDuration > 0.1f)
             {
                 return node.fallbackDuration;
             }
 
-            string raw = node.subtitleText ?? string.Empty;
+            string raw = StripKeywordMarkup(node.subtitleText ?? string.Empty);
             float autoSec = raw.Length / Mathf.Max(10f, readingCharsPerSecond) + 1.15f;
             return Mathf.Clamp(autoSec, 2.0f, 11.5f);
         }
@@ -388,20 +671,20 @@ namespace LastSignal.StoryCore
             }
         }
 
-        private IEnumerator PlayVoiceOrWaitRoutine(DialogueNodeData node, int token)
+        private IEnumerator PlayVoiceOrWaitRoutine(DialogueNodeData node, AudioClip resolvedClip, int token)
         {
             _advanceLineRequested = false;
 
-            if (node.voiceClip != null && voiceAudioSource != null)
+            if (resolvedClip != null && resolvedClip.length > 0.05f && voiceAudioSource != null)
             {
-                yield return PlayAudioClipRoutine(node.voiceClip, token, allowDisconnectPause: !_isInScriptedClimax);
+                yield return PlayAudioClipSyncedRoutine(resolvedClip, token, allowDisconnectPause: !_isInScriptedClimax, allowClickSkip: !_isInScriptedClimax);
                 yield break;
             }
 
-            // Текстовый режим (пока озвучка не назначена): ждём скорость чтения, но позволяем кликом ускорить/пропустить строку.
+            // Текстовый режим (если озвучка не назначена и не найдена в Resources/Voice):
             if (!string.IsNullOrWhiteSpace(node.subtitleText))
             {
-                float remaining = ComputeLineDuration(node);
+                float remaining = ComputeFallbackLineDuration(node);
                 while (token == _runToken)
                 {
                     if (!isPausedByDisconnect)
@@ -425,7 +708,12 @@ namespace LastSignal.StoryCore
             }
         }
 
-        private IEnumerator PlayAudioClipRoutine(AudioClip clip, int token, bool allowDisconnectPause)
+        /// <summary>
+        /// Воспроизводит AudioClip через радио-AudioSource и ждёт СТРОГО завершения И печати субтитров, И аудиоклипа.
+        /// 1-й клик во время речи мгновенно показывает строку (обрабатывается в SubtitleDialogueUI без прерывания голоса),
+        /// 2-й клик (когда строка уже полностью показана) останавливает клип и переходит дальше.
+        /// </summary>
+        private IEnumerator PlayAudioClipSyncedRoutine(AudioClip clip, int token, bool allowDisconnectPause, bool allowClickSkip)
         {
             if (clip == null || voiceAudioSource == null)
             {
@@ -449,27 +737,42 @@ namespace LastSignal.StoryCore
                     continue;
                 }
 
+                bool revealDone = subtitleUI == null || subtitleUI.IsLineRevealFinished;
+                if (allowClickSkip && _advanceLineRequested && revealDone)
+                {
+                    _advanceLineRequested = false;
+                    break;
+                }
+
+                bool clipDone = false;
                 if (voiceAudioSource.isPlaying)
                 {
                     started = true;
                     elapsed += Time.unscaledDeltaTime;
-                    if (elapsed >= duration + 0.5f)
+                    if (elapsed >= duration + 0.15f)
                     {
-                        break;
+                        clipDone = true;
                     }
                 }
                 else
                 {
                     if (started)
                     {
-                        break;
+                        clipDone = true;
                     }
-
-                    elapsed += Time.unscaledDeltaTime;
-                    if (elapsed >= Mathf.Max(0.25f, duration))
+                    else
                     {
-                        break;
+                        elapsed += Time.unscaledDeltaTime;
+                        if (elapsed >= Mathf.Max(0.25f, duration))
+                        {
+                            clipDone = true;
+                        }
                     }
+                }
+
+                if (clipDone && revealDone)
+                {
+                    break;
                 }
 
                 yield return null;
@@ -486,27 +789,29 @@ namespace LastSignal.StoryCore
             string speaker,
             Color color,
             string text,
-            AudioClip clip,
+            AudioClip explicitClip,
+            string lineId,
             int token,
             bool isItalic = false)
         {
             _advanceLineRequested = false;
-            float dur = clip != null
-                ? clip.length
+            AudioClip clip = ResolveVoiceClip(explicitClip, lineId);
+            float revealDur = (clip != null && clip.length > 0.05f)
+                ? Mathf.Max(0.25f, clip.length * 0.94f)
                 : Mathf.Clamp((text ?? string.Empty).Length / Mathf.Max(10f, readingCharsPerSecond) + 1.0f, 2.0f, 8.0f);
 
             if (subtitleUI != null)
             {
-                subtitleUI.ShowLine(speaker, color, text, id => flagsState != null && flagsState.HasKeyword(id), targetRevealDuration: dur, isItalic: isItalic);
+                subtitleUI.ShowLine(speaker, color, text, id => flagsState != null && flagsState.HasKeyword(id), targetRevealDuration: revealDur, isItalic: isItalic);
             }
 
-            if (clip != null && voiceAudioSource != null)
+            if (clip != null && clip.length > 0.05f && voiceAudioSource != null)
             {
-                yield return PlayAudioClipRoutine(clip, token, allowDisconnectPause: !_isInScriptedClimax);
+                yield return PlayAudioClipSyncedRoutine(clip, token, allowDisconnectPause: !_isInScriptedClimax, allowClickSkip: !_isInScriptedClimax);
             }
             else
             {
-                float rem = dur;
+                float rem = revealDur;
                 while (token == _runToken)
                 {
                     if (!isPausedByDisconnect || _isInScriptedClimax)
@@ -533,10 +838,202 @@ namespace LastSignal.StoryCore
             }
         }
 
+        private IEnumerator RunOutgoingPortChoiceHubRoutine(DialogueNodeData node, int token, Action<string> onNextResolved)
+        {
+            activeWaitAction = DialogueWaitAction.WaitOutgoingPortChoice;
+            _triggeredPortRoute = null;
+            _activePortRoutes.Clear();
+
+            if (node.outgoingPortRoutes != null)
+            {
+                for (int i = 0; i < node.outgoingPortRoutes.Count; i++)
+                {
+                    OutgoingPortRouteData r = node.outgoingPortRoutes[i];
+                    if (r == null || r.port == SubscriberId.None) continue;
+                    if (flagsState != null && !flagsState.CheckCondition(r.requiredFlag, r.forbiddenFlag, null)) continue;
+                    _activePortRoutes.Add(r);
+                }
+            }
+
+            // Если это общий таймер и больше не осталось доступных портов — сразу идём к следующему этапу!
+            if (node.shareActionWindowTimer && _activePortRoutes.Count == 0)
+            {
+                activeWaitAction = DialogueWaitAction.None;
+                onNextResolved?.Invoke(node.timeoutNextNodeId);
+                yield break;
+            }
+
+            float timer = -1f;
+            if (node.actionWindowSeconds > 0.1f)
+            {
+                if (node.shareActionWindowTimer && _sharedActionWindowOwnerNodeId == node.nodeId && _sharedActionWindowRemaining >= 0f)
+                {
+                    timer = _sharedActionWindowRemaining;
+                }
+                else
+                {
+                    timer = node.actionWindowSeconds;
+                    if (node.shareActionWindowTimer)
+                    {
+                        _sharedActionWindowOwnerNodeId = node.nodeId;
+                        _sharedActionWindowRemaining = timer;
+                    }
+                }
+            }
+
+            // Показываем доступные кнопки (например, «Отказать Тополю», «Дождаться удара», «Отказаться передавать»).
+            _visibleChoiceData.Clear();
+            var views = new List<SubtitleChoiceView>();
+            if (node.choices != null)
+            {
+                for (int i = 0; i < node.choices.Count; i++)
+                {
+                    DialogueChoiceData ch = node.choices[i];
+                    if (ch == null) continue;
+                    bool flagsOk = flagsState == null || flagsState.CheckCondition(ch.requiredFlag, ch.forbiddenFlag, null);
+                    if (!flagsOk) continue;
+                    bool kwOk = flagsState == null || flagsState.HasKeyword(ch.requiredKeywordId);
+                    if (!kwOk && !ch.showLockedWhenMissingKeyword) continue;
+
+                    int idx = _visibleChoiceData.Count;
+                    _visibleChoiceData.Add(ch);
+                    views.Add(new SubtitleChoiceView
+                    {
+                        Index = idx,
+                        Text = ch.choiceText,
+                        Interactable = kwOk,
+                        LockedReason = kwOk ? string.Empty : "не записано в журнал"
+                    });
+                }
+            }
+
+            _selectedChoiceIndex = -1;
+            isWaitingForPlayerChoice = views.Count > 0;
+            if (subtitleUI != null)
+            {
+                if (views.Count > 0) subtitleUI.ShowChoices(views);
+                if (!string.IsNullOrWhiteSpace(node.actionHintText)) subtitleUI.ShowActionHint(node.actionHintText);
+            }
+
+            int lastShownSec = -1;
+            while (token == _runToken && _triggeredPortRoute == null && _selectedChoiceIndex < 0)
+            {
+                if (timer >= 0f)
+                {
+                    timer -= Time.deltaTime;
+                    if (node.shareActionWindowTimer) _sharedActionWindowRemaining = Mathf.Max(0f, timer);
+
+                    int sec = Mathf.CeilToInt(Mathf.Max(0f, timer));
+                    if (sec != lastShownSec && subtitleUI != null && !string.IsNullOrWhiteSpace(node.actionHintText))
+                    {
+                        lastShownSec = sec;
+                        subtitleUI.ShowActionHint($"{node.actionHintText}  ({sec}с)");
+                    }
+
+                    if (timer <= 0f)
+                    {
+                        break;
+                    }
+                }
+
+                yield return null;
+            }
+
+            activeWaitAction = DialogueWaitAction.None;
+            isWaitingForPlayerChoice = false;
+            _activePortRoutes.Clear();
+
+            if (subtitleUI != null)
+            {
+                subtitleUI.HideChoices();
+                subtitleUI.HideActionHint();
+            }
+
+            if (token != _runToken) yield break;
+
+            if (_triggeredPortRoute != null)
+            {
+                OutgoingPortRouteData chosenRoute = _triggeredPortRoute;
+                _triggeredPortRoute = null;
+                _activeSecondaryPort = chosenRoute.port;
+                if (chosenRoute.ambientClip != null || chosenRoute.ambientProfile != SubscriberAmbientProfile.None)
+                {
+                    StartSecondaryAmbient(chosenRoute.ambientClip, chosenRoute.ambientProfile, chosenRoute.ambientVolume);
+                }
+                onNextResolved?.Invoke(chosenRoute.targetNodeId);
+                yield break;
+            }
+
+            if (_selectedChoiceIndex >= 0 && _selectedChoiceIndex < _visibleChoiceData.Count)
+            {
+                DialogueChoiceData ch = _visibleChoiceData[_selectedChoiceIndex];
+                ApplyChoiceEffects(ch);
+                onNextResolved?.Invoke(ch.nextNodeId);
+                yield break;
+            }
+
+            onNextResolved?.Invoke(node.timeoutNextNodeId);
+        }
+
+        private IEnumerator WaitForInternalIncomingRingRoutine(DialogueNodeData node, int token)
+        {
+            SubscriberId port = node.expectedSubscriber;
+            if (port == SubscriberId.None) yield break;
+
+            activeWaitAction = DialogueWaitAction.WaitIncomingRingAnswer;
+            _expectedSubscriber = port;
+            _pendingInternalRingPort = port;
+            _waitConditionSatisfied = lineRouter != null && lineRouter.IsPortConnected(port);
+
+            if (!_waitConditionSatisfied && lineRouter != null)
+            {
+                // Заставляем нужную лампу мигать со щелчком реле, пока игрок не воткнёт шнур.
+                lineRouter.SetPortRemoteHangUp(port, false, playClick: false);
+                lineRouter.SetPortOnPausedHold(port, true);
+                lineRouter.PlayRelayClick(0.98f, 1.08f);
+            }
+
+            if (!_waitConditionSatisfied && subtitleUI != null)
+            {
+                subtitleUI.HideAll();
+                if (!string.IsNullOrWhiteSpace(node.actionHintText))
+                {
+                    subtitleUI.ShowActionHint(node.actionHintText);
+                }
+            }
+
+            while (!_waitConditionSatisfied && token == _runToken)
+            {
+                yield return null;
+            }
+
+            if (lineRouter != null)
+            {
+                lineRouter.SetPortOnPausedHold(port, false);
+            }
+            _pendingInternalRingPort = SubscriberId.None;
+            activeWaitAction = DialogueWaitAction.None;
+
+            if (subtitleUI != null)
+            {
+                subtitleUI.HideActionHint();
+            }
+
+            if (token == _runToken)
+            {
+                _activeSecondaryPort = port;
+                if (node.secondaryAmbientClip != null || node.secondaryAmbientProfile != SubscriberAmbientProfile.None)
+                {
+                    StartSecondaryAmbient(node.secondaryAmbientClip, node.secondaryAmbientProfile, node.secondaryAmbientVolume);
+                }
+            }
+        }
+
         private IEnumerator WaitForGameplayActionRoutine(DialogueNodeData node, int token)
         {
             activeWaitAction = node.waitAction;
             _expectedSubscriber = node.expectedSubscriber;
+            _requirePrimaryForPatch = node.waitAction == DialogueWaitAction.WaitConnectPort && node.requirePrimaryConnectedForPatch && !_primaryLineHungUp;
             _activeWrongPortHint = node.wrongPortHintText ?? string.Empty;
             _requiredKeywordsToWait.Clear();
             if (node.requiredKeywordIds != null)
@@ -589,12 +1086,18 @@ namespace LastSignal.StoryCore
                     {
                         _waitConditionSatisfied = true;
                     }
+                    else if (activeWaitAction == DialogueWaitAction.WaitConnectPort &&
+                             CheckConnectPortSatisfied(_expectedSubscriber))
+                    {
+                        _waitConditionSatisfied = true;
+                    }
                 }
 
                 yield return null;
             }
 
             activeWaitAction = DialogueWaitAction.None;
+            _requirePrimaryForPatch = false;
             _activeWrongPortHint = string.Empty;
             _requiredKeywordsToWait.Clear();
             if (subtitleUI != null)
@@ -603,12 +1106,24 @@ namespace LastSignal.StoryCore
             }
         }
 
+        private bool CheckConnectPortSatisfied(SubscriberId expected)
+        {
+            if (lineRouter == null) return true;
+            bool targetConnected = expected == SubscriberId.None || lineRouter.IsPortConnected(expected);
+            if (!targetConnected) return false;
+            if (_requirePrimaryForPatch && activeCall != null)
+            {
+                return lineRouter.IsPortConnected(activeCall.subscriberPort);
+            }
+            return true;
+        }
+
         private bool CheckImmediateWaitCondition(DialogueWaitAction action, SubscriberId expected)
         {
             return action switch
             {
                 DialogueWaitAction.WaitOpenBook => bookInspect != null && bookInspect.IsInspecting,
-                DialogueWaitAction.WaitConnectPort => lineRouter != null && lineRouter.IsPortConnected(expected),
+                DialogueWaitAction.WaitConnectPort => CheckConnectPortSatisfied(expected),
                 DialogueWaitAction.WaitDisconnectPort => lineRouter != null && !lineRouter.IsPortConnected(expected),
                 DialogueWaitAction.WaitTuneRadio => radioSignalMixer != null && radioSignalMixer.IsTunedIn,
                 DialogueWaitAction.WaitRecordKeywords => AreAllRequiredKeywordsRecorded(),
@@ -670,27 +1185,20 @@ namespace LastSignal.StoryCore
             string sqCode = _fireMissionSquare ?? "16-Б";
             bool oneShell = _fireMissionOneShell;
 
-            string sqWords = sqCode switch
-            {
-                "16-Б" => "шестнадцать-Б",
-                "16-В" => "шестнадцать-В",
-                "15-Б" => "пятнадцать-Б",
-                _ => sqCode
-            };
+            string sqWords = SquareCodeToWords(sqCode);
             string ammoLarinWords = oneShell ? "один снаряд" : "три снаряда";
             string ammoZharovWords = oneShell ? "один" : "три";
 
             FireMissionVoiceVariant variant = FindFireMissionVariant(node, sqCode, oneShell);
 
             string larinLine = $"Гром, я Маяк. Пристрелочный, квадрат {sqWords}, {ammoLarinWords}.";
-            yield return PlayQuickSpokenLineRoutine("ЛАРИН («Маяк»)", LarinColor, larinLine, variant?.larinClip, token);
+            yield return PlayQuickSpokenLineRoutine("ЛАРИН («Маяк»)", LarinColor, larinLine, variant?.larinClip, variant?.larinLineId, token);
             if (token != _runToken) yield break;
 
             string zharovLine = $"Повторяю: {sqWords}, {ammoZharovWords}, пристрелочный. Так? Даю!";
-            yield return PlayQuickSpokenLineRoutine("ЖАРОВ («Гром»)", ZharovColor, zharovLine, variant?.zharovClip, token);
+            yield return PlayQuickSpokenLineRoutine("ЖАРОВ («Гром»)", ZharovColor, zharovLine, variant?.zharovClip, variant?.zharovLineId, token);
             if (token != _runToken) yield break;
 
-            // Далёкий выстрел орудия -> ~1.1с -> далёкий разрыв (пламя лампы вздрагивает, лёгкая пыль).
             if (roomAtmosphere != null)
             {
                 yield return roomAtmosphere.PlayArtilleryShotThenImpactRoutine();
@@ -729,47 +1237,23 @@ namespace LastSignal.StoryCore
             _primaryLineHungUp = true;
             isPausedByDisconnect = false;
 
-            // 1. Мягко закрываем книгу и/или письмо, чтобы игрок видел коммутатор.
-            if (bookInspect != null && (bookInspect.IsInspecting || bookInspect.IsPickUpPending))
-            {
-                bookInspect.PutBookBack();
-            }
-            if (letterInteraction != null && letterInteraction.IsActive)
-            {
-                letterInteraction.BeginClose();
-            }
+            SoftCloseBookAndLetter();
 
-            if (deskClock != null)
-            {
-                deskClock.SetClock(0, 17, 0f);
-            }
-
-            if (subtitleUI != null)
-            {
-                subtitleUI.HideAll();
-            }
+            if (deskClock != null) deskClock.SetClock(0, 17, 0f);
+            if (subtitleUI != null) subtitleUI.HideAll();
 
             yield return WaitUnscaledSeconds(0.45f, token);
             if (token != _runToken) yield break;
 
-            // 2. Нарастающий свист снаряда (~1.1с).
             float whistleDur = Mathf.Max(0.5f, climax.whistleDuration);
             AudioClip whistleClip = climax.shellWhistleClip != null
                 ? climax.shellWhistleClip
                 : ProceduralRadioAudio.GetIncomingShellWhistle(whistleDur);
-            if (climaxSfxSource != null && whistleClip != null)
-            {
-                climaxSfxSource.Stop();
-                climaxSfxSource.loop = false;
-                climaxSfxSource.clip = whistleClip;
-                climaxSfxSource.volume = 0.85f;
-                climaxSfxSource.Play();
-            }
+            PlayClimaxOneShot(whistleClip, 0.85f);
 
             yield return WaitUnscaledSeconds(whistleDur, token);
             if (token != _runToken) yield break;
 
-            // 3. Громкий удар и треск в эфире (пламя лампы вздрагивает, сыплется пыль с потолка).
             AudioClip impactClip = climax.impactAndCrackleClip != null
                 ? climax.impactAndCrackleClip
                 : ProceduralRadioAudio.GetImpactAndRadioCrackle();
@@ -778,24 +1262,24 @@ namespace LastSignal.StoryCore
                 roomAtmosphere.PlayFrontOneShot(impactClip, 0.92f, 1f);
                 roomAtmosphere.TriggerBerezaImpactVisuals();
             }
-            else if (climaxSfxSource != null && impactClip != null)
+            else
             {
-                climaxSfxSource.PlayOneShot(impactClip, 0.92f);
+                PlayClimaxOneShot(impactClip, 0.92f);
             }
 
             yield return WaitUnscaledSeconds(0.28f, token);
             if (token != _runToken) yield break;
 
-            // 4. Дёмин обрывается на полуслове: «…Маяк! Маяк, по нам…»
+            AudioClip deminClip = ResolveVoiceClip(climax.deminCutOffClip, climax.deminCutOffLineId);
             if (subtitleUI != null)
             {
-                float cutDur = climax.deminCutOffClip != null ? climax.deminCutOffClip.length : 1.35f;
+                float cutDur = (deminClip != null && deminClip.length > 0.05f) ? Mathf.Max(0.25f, deminClip.length * 0.94f) : 1.35f;
                 subtitleUI.ShowLine("ДЁМИН («Берёза»)", DeminColor, "…Маяк! Маяк, по нам…", null, targetRevealDuration: cutDur);
             }
 
-            if (climax.deminCutOffClip != null)
+            if (deminClip != null && deminClip.length > 0.05f)
             {
-                yield return PlayAudioClipRoutine(climax.deminCutOffClip, token, allowDisconnectPause: false);
+                yield return PlayAudioClipSyncedRoutine(deminClip, token, allowDisconnectPause: false, allowClickSkip: false);
             }
             else
             {
@@ -803,7 +1287,6 @@ namespace LastSignal.StoryCore
             }
             if (token != _runToken) yield break;
 
-            // 5. Белый шум (~1.7с) -> резкий обрыв.
             StopSource(callerAmbientSource);
             StopSource(secondaryAmbientSource);
 
@@ -822,21 +1305,17 @@ namespace LastSignal.StoryCore
             yield return WaitUnscaledSeconds(Mathf.Max(0.5f, climax.whiteNoiseDuration), token);
             if (token != _runToken) yield break;
 
-            // 6. Резкий обрыв. Субтитры скрываются. Все 10 ламп коммутатора гаснут.
             StopSource(climaxSfxSource);
             StopSource(voiceAudioSource);
             if (subtitleUI != null) subtitleUI.HideAll();
 
             lineRouter?.SetBlackout(true);
             flagsState?.MarkBerezaDestroyed();
-
-            // 7. 10 секунд полной, абсолютной тишины (шипение лампы, тиканье часов, капли, фон линий — всё выключено).
             roomAtmosphere?.SetTotalSilence(true);
 
             yield return WaitUnscaledSeconds(Mathf.Max(1f, climax.absoluteSilenceDuration), token);
             if (token != _runToken) yield break;
 
-            // 8. Ровно через 10 секунд: возвращается фоновый звук комнаты, серия щелчков реле и ВСЕ 10 ламп мигают одновременно!
             roomAtmosphere?.SetTotalSilence(false);
             lineRouter?.FlashAllAliveLamps();
 
@@ -846,10 +1325,161 @@ namespace LastSignal.StoryCore
             _isInScriptedClimax = false;
         }
 
+        /// <summary>
+        /// Звонок 2.9: Ранняя концовка «Адрес» (ракета на слове «вре—», дёрганье ламп, удар + сильная тряска, белая вспышка -> чёрный экран).
+        /// </summary>
+        private IEnumerator RunAddressEarlyEndingClimaxRoutine(DialogueNodeData node, int token)
+        {
+            _isInScriptedClimax = true;
+            _primaryLineHungUp = true;
+            isPausedByDisconnect = false;
+
+            SoftCloseBookAndLetter();
+
+            // 1. Реплика Вельского, обрывающаяся на слове «вре—».
+            AudioClip velskyClip = ResolveVoiceClip(node.voiceClip, node.lineId);
+            if (subtitleUI != null && !string.IsNullOrWhiteSpace(node.subtitleText))
+            {
+                float dur = (velskyClip != null && velskyClip.length > 0.05f)
+                    ? Mathf.Max(0.25f, velskyClip.length * 0.94f)
+                    : ComputeFallbackLineDuration(node);
+                subtitleUI.ShowLine(node.speakerName, node.speakerColor, node.subtitleText, null, targetRevealDuration: dur);
+            }
+
+            if (velskyClip != null && velskyClip.length > 0.05f)
+            {
+                yield return PlayAudioClipSyncedRoutine(velskyClip, token, allowDisconnectPause: false, allowClickSkip: false);
+            }
+            else
+            {
+                yield return WaitUnscaledSeconds(ComputeFallbackLineDuration(node), token);
+            }
+            if (token != _runToken) yield break;
+
+            // 2. Свист ракеты, все лампы коммутатора дёргаются разом, обрыв голоса и белый шум.
+            PlayClimaxOneShot(ProceduralRadioAudio.GetIncomingShellWhistle(1.05f), 0.95f);
+            lineRouter?.FlashAllAliveLamps();
+            yield return WaitUnscaledSeconds(0.65f, token);
+            if (token != _runToken) yield break;
+
+            StopSource(callerAmbientSource);
+            StopSource(secondaryAmbientSource);
+            StopSource(voiceAudioSource);
+            if (subtitleUI != null) subtitleUI.HideAll();
+
+            if (climaxSfxSource != null)
+            {
+                climaxSfxSource.Stop();
+                climaxSfxSource.clip = ProceduralRadioAudio.GetWhiteNoiseLoop();
+                climaxSfxSource.loop = true;
+                climaxSfxSource.volume = 0.72f;
+                climaxSfxSource.Play();
+            }
+            yield return WaitUnscaledSeconds(0.45f, token);
+            if (token != _runToken) yield break;
+
+            // 3. Прямое попадание: мощный взрыв, сильная тряска камеры, абсолютная тишина и белая вспышка.
+            StopSource(climaxSfxSource);
+            roomAtmosphere?.TriggerCloseExplosion(1.0f);
+            lineRouter?.SetBlackout(true);
+            yield return WaitUnscaledSeconds(0.18f, token);
+            if (token != _runToken) yield break;
+
+            roomAtmosphere?.SetTotalSilence(true);
+            AudioClip zimaClip = ResolveVoiceClip(node.addressEndingZimaClip, node.addressEndingZimaLineId);
+            StopCurrentCall(notifyFinished: false);
+            OnAddressEarlyEndingTriggered?.Invoke(zimaClip);
+        }
+
+        /// <summary>
+        /// Звонок 2.12: 10–12 секундный обстрел Крутояра -> отметка ранения Ларина (LarinInjured = true).
+        /// </summary>
+        private IEnumerator RunKrutoyarShellingClimaxRoutine(int token)
+        {
+            _isInScriptedClimax = true;
+            _primaryLineHungUp = true;
+            isPausedByDisconnect = false;
+
+            SoftCloseBookAndLetter();
+            if (deskClock != null) deskClock.SetClock(4, 52, 0.25f);
+            if (subtitleUI != null) subtitleUI.HideAll();
+
+            if (roomAtmosphere != null)
+            {
+                yield return roomAtmosphere.PlayKrutoyarShellingClimaxRoutine(() =>
+                {
+                    intermissionUI?.PulseMomentaryBlackout(0.75f);
+                });
+            }
+            else
+            {
+                yield return WaitUnscaledSeconds(4.0f, token);
+            }
+
+            if (token != _runToken) yield break;
+
+            flagsState?.SetFlag(StoryFlag.LarinInjured, true);
+            _isInScriptedClimax = false;
+        }
+
+        private IEnumerator Run0436ShellingClimaxRoutine(int token)
+        {
+            _isInScriptedClimax = true;
+            _primaryLineHungUp = true;
+            isPausedByDisconnect = false;
+
+            SoftCloseBookAndLetter();
+            if (deskClock != null) deskClock.SetClock(4, 36, 0.35f);
+            if (subtitleUI != null) subtitleUI.HideAll();
+
+            if (roomAtmosphere != null)
+            {
+                yield return roomAtmosphere.Play0436ShellingTransitionRoutine(() =>
+                {
+                    intermissionUI?.PulseMomentaryBlackout(0.85f);
+                });
+            }
+            else
+            {
+                yield return WaitUnscaledSeconds(4.0f, token);
+            }
+
+            if (token != _runToken) yield break;
+            _isInScriptedClimax = false;
+        }
+
+        private void SoftCloseBookAndLetter()
+        {
+            if (bookInspect != null && (bookInspect.IsInspecting || bookInspect.IsPickUpPending))
+            {
+                bookInspect.PutBookBack();
+            }
+            if (letterInteraction != null && letterInteraction.IsActive)
+            {
+                letterInteraction.BeginClose();
+            }
+        }
+
+        private void PlayClimaxOneShot(AudioClip clip, float volume)
+        {
+            EnsureAudioSources();
+            if (climaxSfxSource != null && clip != null)
+            {
+                climaxSfxSource.Stop();
+                climaxSfxSource.loop = false;
+                climaxSfxSource.clip = clip;
+                climaxSfxSource.volume = volume;
+                climaxSfxSource.Play();
+            }
+        }
+
         private IEnumerator WaitForPlayerChoiceRoutine(
             List<DialogueChoiceData> choices,
             int token,
-            Action<DialogueChoiceData> onChosen)
+            float timeoutSeconds,
+            string timeoutHintPrefix,
+            Action<DialogueChoiceData> onChosen,
+            Action onTimedOut)
         {
             _visibleChoiceData.Clear();
             var views = new List<SubtitleChoiceView>();
@@ -890,8 +1520,35 @@ namespace LastSignal.StoryCore
                 subtitleUI.ShowChoices(views);
             }
 
+            float remaining = timeoutSeconds > 0.1f ? timeoutSeconds : -1f;
+            int lastShownSec = -1;
+
             while (_selectedChoiceIndex < 0 && token == _runToken)
             {
+                if (remaining >= 0f && !isPausedByDisconnect)
+                {
+                    remaining -= Time.deltaTime;
+                    int sec = Mathf.CeilToInt(Mathf.Max(0f, remaining));
+                    if (sec != lastShownSec && subtitleUI != null)
+                    {
+                        lastShownSec = sec;
+                        string prefix = string.IsNullOrWhiteSpace(timeoutHintPrefix) ? "Время на решение" : timeoutHintPrefix;
+                        subtitleUI.ShowActionHint($"{prefix}: {sec}с");
+                    }
+
+                    if (remaining <= 0f)
+                    {
+                        isWaitingForPlayerChoice = false;
+                        if (subtitleUI != null)
+                        {
+                            subtitleUI.HideChoices();
+                            subtitleUI.HideActionHint();
+                        }
+                        onTimedOut?.Invoke();
+                        yield break;
+                    }
+                }
+
                 yield return null;
             }
 
@@ -899,6 +1556,7 @@ namespace LastSignal.StoryCore
             if (subtitleUI != null)
             {
                 subtitleUI.HideChoices();
+                if (timeoutSeconds > 0.1f) subtitleUI.HideActionHint();
             }
 
             if (token == _runToken && _selectedChoiceIndex >= 0 && _selectedChoiceIndex < _visibleChoiceData.Count)
@@ -907,39 +1565,27 @@ namespace LastSignal.StoryCore
             }
         }
 
-        private void PauseActiveCallByDisconnect()
+        private void PauseActiveCallByDisconnect(SubscriberId disconnectedPort, string customHint = null)
         {
-            if (isPausedByDisconnect || activeCall == null || _primaryLineHungUp || _isInScriptedClimax)
+            if (isPausedByDisconnect || activeCall == null || _isInScriptedClimax)
             {
                 return;
             }
 
             isPausedByDisconnect = true;
+            _pausedRequiredPort = disconnectedPort;
 
-            if (voiceAudioSource != null && voiceAudioSource.isPlaying)
-            {
-                voiceAudioSource.Pause();
-            }
+            if (voiceAudioSource != null && voiceAudioSource.isPlaying) voiceAudioSource.Pause();
+            if (callerAmbientSource != null && callerAmbientSource.isPlaying) callerAmbientSource.Pause();
+            if (secondaryAmbientSource != null && secondaryAmbientSource.isPlaying) secondaryAmbientSource.Pause();
 
-            if (callerAmbientSource != null && callerAmbientSource.isPlaying)
-            {
-                callerAmbientSource.Pause();
-            }
+            string portName = SubscriberIdUtility.ToDisplayName(disconnectedPort);
+            string hint = !string.IsNullOrWhiteSpace(customHint)
+                ? customHint
+                : $"Линия разорвана — воткните шнур обратно в «{portName}»";
 
-            if (secondaryAmbientSource != null && secondaryAmbientSource.isPlaying)
-            {
-                secondaryAmbientSource.Pause();
-            }
-
-            if (subtitleUI != null)
-            {
-                subtitleUI.SetPausedHidden(true);
-            }
-
-            if (lineRouter != null)
-            {
-                lineRouter.SetPortOnPausedHold(activeCall.subscriberPort, true);
-            }
+            subtitleUI?.SetDisconnectedPauseHint(true, hint);
+            lineRouter?.SetPortOnPausedHold(disconnectedPort, true);
         }
 
         private void ResumeActiveCallAfterReconnect()
@@ -950,30 +1596,19 @@ namespace LastSignal.StoryCore
             }
 
             isPausedByDisconnect = false;
+            SubscriberId resumedPort = _pausedRequiredPort != SubscriberId.None ? _pausedRequiredPort : activeCall.subscriberPort;
+            _pausedRequiredPort = SubscriberId.None;
 
-            if (lineRouter != null)
-            {
-                lineRouter.SetPortOnPausedHold(activeCall.subscriberPort, false);
-            }
+            lineRouter?.SetPortOnPausedHold(resumedPort, false);
+            if (voiceAudioSource != null && voiceAudioSource.clip != null) voiceAudioSource.UnPause();
+            if (callerAmbientSource != null && callerAmbientSource.clip != null) callerAmbientSource.UnPause();
+            if (secondaryAmbientSource != null && secondaryAmbientSource.clip != null) secondaryAmbientSource.UnPause();
+            subtitleUI?.SetDisconnectedPauseHint(false, string.Empty);
 
-            if (voiceAudioSource != null && voiceAudioSource.clip != null)
+            // Если это было соединение двух абонентов и второй шнур уже воткнут — сразу продолжаем!
+            if (activeWaitAction == DialogueWaitAction.WaitConnectPort && CheckConnectPortSatisfied(_expectedSubscriber))
             {
-                voiceAudioSource.UnPause();
-            }
-
-            if (callerAmbientSource != null && callerAmbientSource.clip != null)
-            {
-                callerAmbientSource.UnPause();
-            }
-
-            if (secondaryAmbientSource != null && secondaryAmbientSource.clip != null)
-            {
-                secondaryAmbientSource.UnPause();
-            }
-
-            if (subtitleUI != null)
-            {
-                subtitleUI.SetPausedHidden(false);
+                _waitConditionSatisfied = true;
             }
         }
 
@@ -992,6 +1627,7 @@ namespace LastSignal.StoryCore
             if (node.stopSecondaryAmbient)
             {
                 StopSource(secondaryAmbientSource);
+                _activeSecondaryPort = SubscriberId.None;
             }
 
             if (node.remoteHangUpPorts != null && node.remoteHangUpPorts.Count > 0 && lineRouter != null)
@@ -1001,6 +1637,11 @@ namespace LastSignal.StoryCore
                     SubscriberId p = node.remoteHangUpPorts[i];
                     if (p == SubscriberId.None) continue;
                     lineRouter.SetPortRemoteHangUp(p, true, playClick: true);
+                    if (p == _activeSecondaryPort)
+                    {
+                        _activeSecondaryPort = SubscriberId.None;
+                        StopSource(secondaryAmbientSource);
+                    }
                     if (activeCall != null && p == activeCall.subscriberPort)
                     {
                         _primaryLineHungUp = true;
@@ -1013,9 +1654,11 @@ namespace LastSignal.StoryCore
             {
                 _primaryLineHungUp = true;
                 StopSource(callerAmbientSource);
-                if (lineRouter != null)
+                lineRouter?.SetPortRemoteHangUp(activeCall.subscriberPort, true, playClick: true);
+                if (activeCall.requiresRadioTuning)
                 {
-                    lineRouter.SetPortRemoteHangUp(activeCall.subscriberPort, true, playClick: true);
+                    radioSignalMixer?.ClearCallTuningProfile();
+                    subtitleUI?.SetRadioClarity(1f);
                 }
             }
 
@@ -1051,17 +1694,22 @@ namespace LastSignal.StoryCore
                 return;
             }
 
-            TriggerQuickPencilJot();
-
-            if (spreadController != null)
+            // Особые записи журнала/книги по ключевым словам Ночей 2 и 3:
+            if (string.Equals(keywordId, "courier_skvorets", StringComparison.OrdinalIgnoreCase) && notesPage != null)
             {
-                spreadController.RefreshSpread2();
+                notesPage.AddNote("Гонец с конвертом — „Скворец“");
+            }
+            else if (string.Equals(keywordId, "kobra_offline_30m", StringComparison.OrdinalIgnoreCase) && notesPage != null)
+            {
+                notesPage.AddNote("Кобра вне связи 30 мин — до 03:50");
+            }
+            else
+            {
+                TriggerQuickPencilJot();
             }
 
-            if (subtitleUI != null)
-            {
-                subtitleUI.RefreshRecordedKeywords(id => flagsState.HasKeyword(id));
-            }
+            spreadController?.RefreshSpread2();
+            subtitleUI?.RefreshRecordedKeywords(id => flagsState.HasKeyword(id));
 
             if (activeWaitAction == DialogueWaitAction.WaitRecordKeywords && AreAllRequiredKeywordsRecorded())
             {
@@ -1124,22 +1772,89 @@ namespace LastSignal.StoryCore
 
         private void HandleAnyPortConnected(SubscriberId port)
         {
-            // Если игрок воткнул штекер обратно в порт поставленного на паузу звонка — продолжаем ровно с того же места!
-            if (activeCall != null && isPausedByDisconnect && port == activeCall.subscriberPort)
+            // 1. Возврат шнура в оборванную линию -> плавно продолжаем ровно с места обрыва!
+            if (activeCall != null && isPausedByDisconnect)
             {
-                ResumeActiveCallAfterReconnect();
+                SubscriberId needed = _pausedRequiredPort != SubscriberId.None ? _pausedRequiredPort : activeCall.subscriberPort;
+                if (port == needed)
+                {
+                    ResumeActiveCallAfterReconnect();
+                    return;
+                }
+
+                // Если игрок пытается подключить адресата при выдернутом звонящем — напоминаем!
+                if (_requirePrimaryForPatch)
+                {
+                    subtitleUI?.SetDisconnectedPauseHint(true, "Сначала оставьте звонящего на линии и соедините вторым шнуром");
+                }
+                else
+                {
+                    string neededName = SubscriberIdUtility.ToDisplayName(needed);
+                    subtitleUI?.SetDisconnectedPauseHint(true, $"Линия разорвана — воткните шнур обратно в «{neededName}»");
+                }
                 return;
             }
 
+            // 2. Мульти-портовый исходящий хаб (2.3, 2.4, 2.10)
+            if (activeWaitAction == DialogueWaitAction.WaitOutgoingPortChoice)
+            {
+                for (int i = 0; i < _activePortRoutes.Count; i++)
+                {
+                    if (_activePortRoutes[i].port == port)
+                    {
+                        _triggeredPortRoute = _activePortRoutes[i];
+                        return;
+                    }
+                }
+
+                // Неверное гнездо — даём ясную подсказку без софтлока!
+                if (_activePortRoutes.Count > 0 && subtitleUI != null)
+                {
+                    var names = new List<string>();
+                    for (int i = 0; i < _activePortRoutes.Count; i++)
+                    {
+                        names.Add($"«{SubscriberIdUtility.ToDisplayName(_activePortRoutes[i].port)}»");
+                    }
+                    subtitleUI.ShowActionHint($"Неверное гнездо — подключите {string.Join(" или ", names)}");
+                }
+                return;
+            }
+
+            // 3. Внутренний входящий вызов (2.4 Ромашка, 2.10 Кобра, 2.12 Сокол-2)
+            if (activeWaitAction == DialogueWaitAction.WaitIncomingRingAnswer)
+            {
+                if (port == _expectedSubscriber)
+                {
+                    _waitConditionSatisfied = true;
+                }
+                else if (subtitleUI != null && _expectedSubscriber != SubscriberId.None)
+                {
+                    string targetName = SubscriberIdUtility.ToDisplayName(_expectedSubscriber);
+                    subtitleUI.ShowActionHint($"Ответьте на мигающую линию «{targetName}»");
+                }
+                return;
+            }
+
+            // 4. Ожидание соединения / исходящего вызова (WaitConnectPort)
             if (!isPausedByDisconnect && activeWaitAction == DialogueWaitAction.WaitConnectPort)
             {
                 if (_expectedSubscriber == SubscriberId.None || port == _expectedSubscriber)
                 {
-                    _waitConditionSatisfied = true;
+                    if (CheckConnectPortSatisfied(_expectedSubscriber))
+                    {
+                        _waitConditionSatisfied = true;
+                    }
+                    else if (_requirePrimaryForPatch)
+                    {
+                        subtitleUI?.ShowActionHint("Сначала оставьте звонящего на линии и соедините вторым шнуром");
+                    }
                 }
-                else if (activeCall != null && port != activeCall.subscriberPort && !string.IsNullOrWhiteSpace(_activeWrongPortHint))
+                else if (activeCall != null && port != activeCall.subscriberPort)
                 {
-                    subtitleUI?.ShowActionHint(_activeWrongPortHint);
+                    string hint = !string.IsNullOrWhiteSpace(_activeWrongPortHint)
+                        ? _activeWrongPortHint
+                        : $"Нужно подключить «{SubscriberIdUtility.ToDisplayName(_expectedSubscriber)}»";
+                    subtitleUI?.ShowActionHint(hint);
                 }
             }
         }
@@ -1162,19 +1877,39 @@ namespace LastSignal.StoryCore
                 return;
             }
 
-            if (activeCall == null || port != activeCall.subscriberPort || _primaryLineHungUp || _isInScriptedClimax)
+            if (activeCall == null || _isInScriptedClimax)
             {
                 return;
             }
 
-            // По умолчанию нативно ставим диалог на паузу до повторного подключения штекера.
+            // Если игрок преждевременно выдернул активную ВТОРУЮ/исходящую линию (Кобра, Гром, Якорь, Ромашка и т.д.)
+            if (_activeSecondaryPort != SubscriberId.None && port == _activeSecondaryPort)
+            {
+                PauseActiveCallByDisconnect(_activeSecondaryPort);
+                return;
+            }
+
+            if (port != activeCall.subscriberPort || _primaryLineHungUp)
+            {
+                return;
+            }
+
+            // В исходящем вызове 1.3 («Ёж» -> «Гром») разрешаем освободить шнур «Ежа» для подключения «Грома» без паузы,
+            // но для строгого patch-соединения (1.2, 1.4, 1.5, 2.6) показываем точное предупреждение и ставим на паузу!
+            if (activeWaitAction == DialogueWaitAction.WaitConnectPort && !_requirePrimaryForPatch)
+            {
+                return;
+            }
+
             if (activeCall.pauseAndResumeOnDisconnect)
             {
-                PauseActiveCallByDisconnect();
+                string patchHint = _requirePrimaryForPatch
+                    ? "Сначала оставьте звонящего на линии и соедините вторым шнуром"
+                    : null;
+                PauseActiveCallByDisconnect(activeCall.subscriberPort, patchHint);
                 return;
             }
 
-            // Явный сброс/отказ (если звонок специально настроен как отказ по выдёргиванию).
             if (activeCall.treatHangUpAsRefusal)
             {
                 if (flagsState != null && activeCall.flagOnHangUp != StoryFlag.None)
@@ -1239,6 +1974,71 @@ namespace LastSignal.StoryCore
                 remaining -= Time.unscaledDeltaTime;
                 yield return null;
             }
+        }
+
+        private static float PickDistinctRadioFrequency(float currentKnob)
+        {
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                float candidate = UnityEngine.Random.Range(0.15f, 0.85f);
+                if (Mathf.Abs(candidate - currentKnob) >= 0.22f)
+                {
+                    return candidate;
+                }
+            }
+            return currentKnob < 0.5f ? 0.78f : 0.22f;
+        }
+
+        private static string SquareCodeToWords(string sqCode)
+        {
+            return sqCode switch
+            {
+                "16-Б" => "шестнадцать-Б",
+                "16-В" => "шестнадцать-В",
+                "15-Б" => "пятнадцать-Б",
+                _ => sqCode
+            };
+        }
+
+        private static string StripKeywordMarkup(string raw)
+        {
+            return System.Text.RegularExpressions.Regex.Replace(raw ?? string.Empty, @"\[([^|\]]+)\|([^\]]+)\]", "$1");
+        }
+
+        private static string SanitizeSpeakerKey(string speaker)
+        {
+            if (string.IsNullOrWhiteSpace(speaker)) return "narrator";
+            string low = speaker.ToLowerInvariant();
+            if (low.Contains("дёмин")) return "demin";
+            if (low.Contains("ларин")) return "larin";
+            if (low.Contains("бойко")) return "boiko";
+            if (low.Contains("кобра")) return "kobra";
+            if (low.Contains("костров")) return "kostrov";
+            if (low.Contains("жаров")) return "zharov";
+            if (low.Contains("мальцев")) return "malcev";
+            if (low.Contains("лисина")) return "lisina";
+            if (low.Contains("рудой")) return "rudoi";
+            if (low.Contains("вельский")) return "velsky";
+            if (low.Contains("гулько")) return "gulko";
+            if (low.Contains("зима")) return "zima";
+            if (low.Contains("митя")) return "mitya";
+            if (low.Contains("вера")) return "vera";
+            if (low.Contains("скворец")) return "skvorets";
+            return "voice";
+        }
+
+        private static int CompareCallIds(string a, string b)
+        {
+            string[] pa = (a ?? string.Empty).Split('.');
+            string[] pb = (b ?? string.Empty).Split('.');
+            int len = Mathf.Max(pa.Length, pb.Length);
+            for (int i = 0; i < len; i++)
+            {
+                int va = (i < pa.Length && int.TryParse(pa[i], out int ia)) ? ia : 0;
+                int vb = (i < pb.Length && int.TryParse(pb[i], out int ib)) ? ib : 0;
+                if (va != vb) return va.CompareTo(vb);
+            }
+            return string.CompareOrdinal(a, b);
         }
 
         private static void StopSource(AudioSource src)

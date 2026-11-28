@@ -29,10 +29,14 @@ MonoBehaviour:
   postCallPauseSeconds: 3.5
   distantExplosionMidPostCallPause: 0
   patienceOverrideSeconds: -1
+  isStoryCritical: 1
+  allowOverlapWithActiveCall: 0
+  autoStartWithoutRinging: 0
   requiredFlag: 0
   forbiddenFlag: 0
   requiredCompletedCallId: 
   requiresRadioTuning: 0
+  randomizeRadioFrequency: 0
   targetRadioFrequency01: 0.65
   radioTuningTolerance: 0.09
   pauseAndResumeOnDisconnect: 1
@@ -42,6 +46,7 @@ MonoBehaviour:
   entryNodeId: n01_kostrov_call
   nodes:
   - nodeId: n01_kostrov_call
+    lineId: 1.3_01_kostrov
     speakerName: "\u041A\u041E\u0421\u0422\u0420\u041E\u0412 (\xAB\u0401\u0436\xBB)"
     speakerColor: {r: 0.76, g: 0.9, b: 0.64, a: 1}
     isItalic: 0
@@ -58,7 +63,10 @@ MonoBehaviour:
       \u043F\u043E\u043D\u044F\u043B?"
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.1
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -72,6 +80,11 @@ MonoBehaviour:
       \u0432 \u0441\u0443\u0431\u0442\u0438\u0442\u0440\u0430\u0445, \u0447\u0442\u043E\u0431\u044B
       \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u0438\u0445 \u0432 \u0436\u0443\u0440\u043D\u0430\u043B"
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -85,12 +98,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -99,13 +117,17 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n02_wait_grom
   - nodeId: n02_wait_grom
+    lineId: 
     speakerName: 
     speakerColor: {r: 0.96, g: 0.78, b: 0.44, a: 1}
     isItalic: 0
     subtitleText: 
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.1
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -117,6 +139,11 @@ MonoBehaviour:
       \xAB\u0413\u0440\u043E\u043C\xBB)"
     wrongPortHintText: "\u041D\u0443\u0436\u043D\u043E \u0432\u044B\u0437\u0432\u0430\u0442\u044C
       \xAB\u0413\u0440\u043E\u043C\xBB"
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 5
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.25
@@ -130,12 +157,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -144,6 +176,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n03_zharov_hello
   - nodeId: n03_zharov_hello
+    lineId: 1.3_02_zharov
     speakerName: "\u0416\u0410\u0420\u041E\u0412 (\xAB\u0413\u0440\u043E\u043C\xBB)"
     speakerColor: {r: 0.95, g: 0.64, b: 0.36, a: 1}
     isItalic: 0
@@ -152,7 +185,10 @@ MonoBehaviour:
       \u044F \u043A\u043E\u043D\u0442\u0443\u0436\u0435\u043D\u043D\u044B\u0439!"
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -161,6 +197,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -172,38 +213,55 @@ MonoBehaviour:
     fireMissionVoiceVariants:
     - squareCode: "16-\u0411"
       oneShell: 1
+      larinLineId: 1.3_03a_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04a_zharov
       zharovClip: {fileID: 0}
     - squareCode: "16-\u0411"
       oneShell: 0
+      larinLineId: 1.3_03b_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04b_zharov
       zharovClip: {fileID: 0}
     - squareCode: "16-\u0412"
       oneShell: 1
+      larinLineId: 1.3_03c_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04c_zharov
       zharovClip: {fileID: 0}
     - squareCode: "16-\u0412"
       oneShell: 0
+      larinLineId: 1.3_03d_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04d_zharov
       zharovClip: {fileID: 0}
     - squareCode: "15-\u0411"
       oneShell: 1
+      larinLineId: 1.3_03e_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04e_zharov
       zharovClip: {fileID: 0}
     - squareCode: "15-\u0411"
       oneShell: 0
+      larinLineId: 1.3_03f_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04f_zharov
       zharovClip: {fileID: 0}
     berezaClimax:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -212,6 +270,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: 
   - nodeId: n04_kostrov_hit
+    lineId: 1.3_05_kostrov
     speakerName: "\u041A\u041E\u0421\u0422\u0420\u041E\u0412 (\xAB\u0401\u0436\xBB)"
     speakerColor: {r: 0.76, g: 0.9, b: 0.64, a: 1}
     isItalic: 0
@@ -224,7 +283,10 @@ MonoBehaviour:
       \u041A\u043E\u043D\u0435\u0446 \u0441\u0432\u044F\u0437\u0438."
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -236,6 +298,11 @@ MonoBehaviour:
       (\u041F\u041A\u041C \u2014 \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u043D\u0430
       \u0431\u0430\u0437\u0443)"
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -249,12 +316,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -263,6 +335,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: 
   - nodeId: n05_kostrov_miss
+    lineId: 1.3_06_kostrov
     speakerName: "\u041A\u041E\u0421\u0422\u0420\u041E\u0412 (\xAB\u0401\u0436\xBB)"
     speakerColor: {r: 0.76, g: 0.9, b: 0.64, a: 1}
     isItalic: 0
@@ -273,7 +346,10 @@ MonoBehaviour:
       \u0411\u043E\u0440\u0438\u0441! \u041E\u0434\u0438\u043D \u0441\u043D\u0430\u0440\u044F\u0434!"
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -282,6 +358,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -295,12 +376,17 @@ MonoBehaviour:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1
@@ -309,6 +395,7 @@ MonoBehaviour:
     choices: []
     autoNextNodeId: n06_zharov_repeat
   - nodeId: n06_zharov_repeat
+    lineId: 1.3_07_zharov
     speakerName: "\u0416\u0410\u0420\u041E\u0412 (\xAB\u0413\u0440\u043E\u043C\xBB)"
     speakerColor: {r: 0.95, g: 0.64, b: 0.36, a: 1}
     isItalic: 0
@@ -316,7 +403,10 @@ MonoBehaviour:
       \u0442\u043E\u0447\u043D\u0435\u0435, \u041C\u0430\u044F\u043A!"
     voiceClip: {fileID: 0}
     fallbackDuration: 0
+    preLineDelay: 0
     postLineDelay: 0.35
+    setClockHour: -1
+    setClockMinute: -1
     conditionRequiredFlag: 0
     conditionForbiddenFlag: 0
     skipToNodeId: 
@@ -325,6 +415,11 @@ MonoBehaviour:
     requiredKeywordIds: []
     actionHintText: 
     wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
     secondaryAmbientProfile: 0
     secondaryAmbientClip: {fileID: 0}
     secondaryAmbientVolume: 0.28
@@ -336,38 +431,55 @@ MonoBehaviour:
     fireMissionVoiceVariants:
     - squareCode: "16-\u0411"
       oneShell: 1
+      larinLineId: 1.3_03a_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04a_zharov
       zharovClip: {fileID: 0}
     - squareCode: "16-\u0411"
       oneShell: 0
+      larinLineId: 1.3_03b_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04b_zharov
       zharovClip: {fileID: 0}
     - squareCode: "16-\u0412"
       oneShell: 1
+      larinLineId: 1.3_03c_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04c_zharov
       zharovClip: {fileID: 0}
     - squareCode: "16-\u0412"
       oneShell: 0
+      larinLineId: 1.3_03d_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04d_zharov
       zharovClip: {fileID: 0}
     - squareCode: "15-\u0411"
       oneShell: 1
+      larinLineId: 1.3_03e_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04e_zharov
       zharovClip: {fileID: 0}
     - squareCode: "15-\u0411"
       oneShell: 0
+      larinLineId: 1.3_03f_larin
       larinClip: {fileID: 0}
+      zharovLineId: 1.3_04f_zharov
       zharovClip: {fileID: 0}
     berezaClimax:
       enabled: 0
       shellWhistleClip: {fileID: 0}
       impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
       deminCutOffClip: {fileID: 0}
       whiteNoiseClip: {fileID: 0}
       whistleDuration: 1.1
       whiteNoiseDuration: 1.7
       absoluteSilenceDuration: 10
       allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
     logbookNoteToAdd: 
     flagToSet: 0
     flagValue: 1

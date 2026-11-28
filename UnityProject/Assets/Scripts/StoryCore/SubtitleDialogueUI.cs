@@ -62,8 +62,16 @@ namespace LastSignal.StoryCore
 
         private string _lastRawSubtitle = string.Empty;
         private bool _lastIsItalic;
+        private Func<string, bool> _lastKeywordRecordedCheck;
+        private float _radioClarity01 = 1f;
+        private int _lastGarbleBucket = 10;
         private float _targetAlpha;
         private bool _pausedHidden;
+        private bool _savedSubtitleVisibleBeforePause;
+        private bool _savedChoicesVisibleBeforePause;
+        private bool _savedFireMissionVisibleBeforePause;
+        private string _savedActionHintBeforePause = string.Empty;
+        private bool _savedActionHintVisibleBeforePause;
         private Canvas _parentCanvas;
 
         // UI сборки сообщения для «Грома» (Звонок 1.3)
@@ -76,10 +84,12 @@ namespace LastSignal.StoryCore
         private bool? _selectedOneShell;
         private Action<string, bool> _onFireMissionSubmitted;
 
-        // Текущее состояние посимвольной печати
-        private float _bodyRevealProgress;
+        // Текущее состояние посимвольной печати (с учётом весов знаков препинания под длину AudioClip)
+        private float[] _charCumulativeTimes;
+        private float _bodyElapsedTime;
+        private float _bodyRevealDuration;
+        private int _bodyVisibleChars;
         private int _bodyTotalChars;
-        private float _activeBodyCharsPerSec = 44f;
 
         private float _speakerRevealProgress;
         private int _speakerTotalChars;
@@ -89,7 +99,7 @@ namespace LastSignal.StoryCore
 
         private float _choicesRevealTime;
 
-        public bool IsLineRevealFinished => _bodyRevealProgress >= _bodyTotalChars;
+        public bool IsLineRevealFinished => _bodyTotalChars <= 0 || _bodyVisibleChars >= _bodyTotalChars;
 
         /// <summary>Вызывается при клике игрока по подсвеченному слову в субтитрах (keywordId, displayText).</summary>
         public event Action<string, string> OnKeywordClicked;
@@ -136,7 +146,8 @@ namespace LastSignal.StoryCore
 
             if (rootCanvasGroup != null)
             {
-                float desiredAlpha = _pausedHidden ? 0f : _targetAlpha;
+                bool hasPauseHint = _pausedHidden && actionHintPanel != null && actionHintPanel.activeSelf;
+                float desiredAlpha = (_pausedHidden && !hasPauseHint) ? 0f : _targetAlpha;
                 if (!Mathf.Approximately(rootCanvasGroup.alpha, desiredAlpha))
                 {
                     rootCanvasGroup.alpha = Mathf.MoveTowards(rootCanvasGroup.alpha, desiredAlpha, dt * fadeSpeed);
@@ -168,6 +179,7 @@ namespace LastSignal.StoryCore
         {
             _lastRawSubtitle = rawSubtitleText ?? string.Empty;
             _lastIsItalic = isItalic;
+            _lastKeywordRecordedCheck = isKeywordRecorded;
             _targetAlpha = 1f;
 
             if (subtitlePanel != null)
@@ -191,7 +203,27 @@ namespace LastSignal.StoryCore
         }
 
         /// <summary>
-        /// Мгновенно допечатывает текущую строку субтитров целиком.
+        /// Задаёт текущую разборчивость радиосигнала (0..1). При низкой разборчивости часть букв
+        /// в субтитрах заменяется на помехи («…» / «—»), а при подстройке радио текст плавно проясняется.
+        /// </summary>
+        public void SetRadioClarity(float clarity01)
+        {
+            float clamped = Mathf.Clamp01(clarity01);
+            int bucket = clamped >= 0.85f ? 10 : Mathf.FloorToInt(clamped * 10f);
+            _radioClarity01 = clamped;
+
+            if (bucket != _lastGarbleBucket)
+            {
+                _lastGarbleBucket = bucket;
+                if (!string.IsNullOrEmpty(_lastRawSubtitle))
+                {
+                    RenderFormattedSubtitle(_lastKeywordRecordedCheck, resetTypewriter: false, targetRevealDuration: 0f);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Мгновенно допечатывает текущую строку субтитров целиком (не обрывая голос).
         /// </summary>
         public void CompleteLineRevealImmediate()
         {
@@ -203,7 +235,8 @@ namespace LastSignal.StoryCore
 
             if (subtitleBodyText != null)
             {
-                _bodyRevealProgress = _bodyTotalChars;
+                _bodyElapsedTime = _bodyRevealDuration;
+                _bodyVisibleChars = _bodyTotalChars;
                 subtitleBodyText.maxVisibleCharacters = _bodyTotalChars;
             }
         }
@@ -214,7 +247,67 @@ namespace LastSignal.StoryCore
         /// </summary>
         public void SetPausedHidden(bool hidden)
         {
-            _pausedHidden = hidden;
+            SetDisconnectedPauseHint(hidden, string.Empty);
+        }
+
+        /// <summary>
+        /// Ставит UI субтитров на паузу при обрыве линии, показывая понятную подсказку о возврате шнура
+        /// и полностью восстанавливая состояние (субтитры, кнопки выбора, панель сборки) при возврате.
+        /// </summary>
+        public void SetDisconnectedPauseHint(bool paused, string reconnectHintText)
+        {
+            if (paused)
+            {
+                if (!_pausedHidden)
+                {
+                    _savedSubtitleVisibleBeforePause = subtitlePanel != null && subtitlePanel.activeSelf;
+                    _savedChoicesVisibleBeforePause = choicesContainer != null && choicesContainer.gameObject.activeSelf;
+                    _savedFireMissionVisibleBeforePause = _fireMissionPanel != null && _fireMissionPanel.activeSelf;
+                    _savedActionHintVisibleBeforePause = actionHintPanel != null && actionHintPanel.activeSelf;
+                    _savedActionHintBeforePause = actionHintText != null ? actionHintText.text : string.Empty;
+                }
+
+                _pausedHidden = true;
+
+                if (subtitlePanel != null) subtitlePanel.SetActive(false);
+                if (choicesContainer != null) choicesContainer.gameObject.SetActive(false);
+                if (_fireMissionPanel != null) _fireMissionPanel.SetActive(false);
+
+                if (!string.IsNullOrWhiteSpace(reconnectHintText))
+                {
+                    _targetAlpha = 1f;
+                    ShowActionHintImmediate(reconnectHintText);
+                }
+            }
+            else
+            {
+                if (!_pausedHidden) return;
+                _pausedHidden = false;
+
+                if (subtitlePanel != null) subtitlePanel.SetActive(_savedSubtitleVisibleBeforePause);
+                if (choicesContainer != null) choicesContainer.gameObject.SetActive(_savedChoicesVisibleBeforePause);
+                if (_fireMissionPanel != null) _fireMissionPanel.SetActive(_savedFireMissionVisibleBeforePause);
+
+                if (_savedActionHintVisibleBeforePause && !string.IsNullOrWhiteSpace(_savedActionHintBeforePause))
+                {
+                    ShowActionHintImmediate(_savedActionHintBeforePause);
+                }
+                else
+                {
+                    HideActionHint();
+                }
+            }
+        }
+
+        private void ShowActionHintImmediate(string text)
+        {
+            if (actionHintPanel == null || actionHintText == null) return;
+            actionHintPanel.SetActive(true);
+            actionHintText.text = text;
+            actionHintText.ForceMeshUpdate();
+            _hintTotalChars = actionHintText.textInfo.characterCount;
+            _hintRevealProgress = _hintTotalChars;
+            actionHintText.maxVisibleCharacters = _hintTotalChars;
         }
 
         /// <summary>
@@ -369,6 +462,9 @@ namespace LastSignal.StoryCore
             _pausedHidden = false;
             _lastRawSubtitle = string.Empty;
             _lastIsItalic = false;
+            _lastKeywordRecordedCheck = null;
+            _radioClarity01 = 1f;
+            _lastGarbleBucket = 10;
             _currentLineKeywords.Clear();
             HideChoices();
             HideFireMissionAssembly();
@@ -442,10 +538,23 @@ namespace LastSignal.StoryCore
                 speakerNameText.maxVisibleCharacters = Mathf.CeilToInt(_speakerRevealProgress);
             }
 
-            if (subtitleBodyText != null && _bodyRevealProgress < _bodyTotalChars)
+            if (subtitleBodyText != null && _bodyVisibleChars < _bodyTotalChars)
             {
-                _bodyRevealProgress = Mathf.Min(_bodyTotalChars, _bodyRevealProgress + dt * _activeBodyCharsPerSec);
-                subtitleBodyText.maxVisibleCharacters = Mathf.CeilToInt(_bodyRevealProgress);
+                _bodyElapsedTime += dt;
+                if (_charCumulativeTimes != null && _charCumulativeTimes.Length >= _bodyTotalChars + 1)
+                {
+                    while (_bodyVisibleChars < _bodyTotalChars && _charCumulativeTimes[_bodyVisibleChars + 1] <= _bodyElapsedTime)
+                    {
+                        _bodyVisibleChars++;
+                    }
+                }
+                else
+                {
+                    float frac = _bodyRevealDuration > 0.01f ? Mathf.Clamp01(_bodyElapsedTime / _bodyRevealDuration) : 1f;
+                    _bodyVisibleChars = Mathf.Clamp(Mathf.CeilToInt(frac * _bodyTotalChars), 0, _bodyTotalChars);
+                }
+
+                subtitleBodyText.maxVisibleCharacters = _bodyVisibleChars;
             }
 
             if (actionHintText != null && actionHintPanel != null && actionHintPanel.activeSelf && _hintRevealProgress < _hintTotalChars)
@@ -480,6 +589,7 @@ namespace LastSignal.StoryCore
                 return;
             }
 
+            bool isGarbled = _radioClarity01 < 0.85f;
             string formatted = KeywordTokenRegex.Replace(_lastRawSubtitle, match =>
             {
                 string visibleWord = match.Groups[1].Value.Trim();
@@ -489,37 +599,151 @@ namespace LastSignal.StoryCore
                 bool recorded = isKeywordRecorded != null && isKeywordRecorded(keywordId);
                 string hex = recorded ? keywordRecordedHex : keywordHighlightHex;
                 string suffix = recorded ? " [+]" : string.Empty;
-                return $"<link=\"{keywordId}\"><color={hex}><u><b>{visibleWord}{suffix}</b></u></color></link>";
+                string displayWord = isGarbled ? GarblePlainText(visibleWord, _radioClarity01, match.Index) : visibleWord;
+                return $"<link=\"{keywordId}\"><color={hex}><u><b>{displayWord}{suffix}</b></u></color></link>";
             });
 
-            bool wasComplete = !resetTypewriter && _bodyRevealProgress >= _bodyTotalChars;
+            if (isGarbled)
+            {
+                formatted = GarblePreservingRichTags(formatted, _radioClarity01);
+            }
+
+            bool wasComplete = !resetTypewriter && IsLineRevealFinished;
+            float prevFraction = (!resetTypewriter && _bodyRevealDuration > 0.01f)
+                ? Mathf.Clamp01(_bodyElapsedTime / _bodyRevealDuration)
+                : 0f;
+
             subtitleBodyText.text = _lastIsItalic ? $"<i>{formatted}</i>" : formatted;
             subtitleBodyText.ForceMeshUpdate();
             _bodyTotalChars = subtitleBodyText.textInfo.characterCount;
 
             if (resetTypewriter)
             {
-                _bodyRevealProgress = 0f;
+                _bodyElapsedTime = 0f;
+                _bodyVisibleChars = 0;
                 subtitleBodyText.maxVisibleCharacters = 0;
-                if (targetRevealDuration > 0.3f && _bodyTotalChars > 0)
-                {
-                    // Растягиваем печать чуть быстрее длительности реплики (85%), чтобы игрок успевал читать и кликать слова.
-                    _activeBodyCharsPerSec = Mathf.Clamp(_bodyTotalChars / (targetRevealDuration * 0.82f), 26f, 75f);
-                }
-                else
-                {
-                    _activeBodyCharsPerSec = defaultCharactersPerSecond;
-                }
+
+                float fallbackDur = _bodyTotalChars > 0
+                    ? Mathf.Max(0.4f, _bodyTotalChars / Mathf.Max(8f, defaultCharactersPerSecond))
+                    : 0.4f;
+                _bodyRevealDuration = targetRevealDuration > 0.05f ? targetRevealDuration : fallbackDur;
+                BuildPunctuationWeightedSchedule(_bodyRevealDuration);
             }
             else if (wasComplete)
             {
-                _bodyRevealProgress = _bodyTotalChars;
+                BuildPunctuationWeightedSchedule(Mathf.Max(0.25f, _bodyRevealDuration));
+                _bodyElapsedTime = _bodyRevealDuration;
+                _bodyVisibleChars = _bodyTotalChars;
                 subtitleBodyText.maxVisibleCharacters = _bodyTotalChars;
             }
             else
             {
-                subtitleBodyText.maxVisibleCharacters = Mathf.Clamp(Mathf.CeilToInt(_bodyRevealProgress), 0, _bodyTotalChars);
+                BuildPunctuationWeightedSchedule(Mathf.Max(0.25f, _bodyRevealDuration));
+                _bodyElapsedTime = prevFraction * _bodyRevealDuration;
+                _bodyVisibleChars = Mathf.Clamp(Mathf.CeilToInt(prevFraction * _bodyTotalChars), 0, _bodyTotalChars);
+                subtitleBodyText.maxVisibleCharacters = _bodyVisibleChars;
             }
+        }
+
+        private void BuildPunctuationWeightedSchedule(float totalDuration)
+        {
+            if (_bodyTotalChars <= 0 || subtitleBodyText == null)
+            {
+                _charCumulativeTimes = null;
+                return;
+            }
+
+            _charCumulativeTimes = new float[_bodyTotalChars + 1];
+            _charCumulativeTimes[0] = 0f;
+
+            TMP_CharacterInfo[] charInfos = subtitleBodyText.textInfo.characterInfo;
+            float totalWeight = 0f;
+
+            for (int i = 0; i < _bodyTotalChars; i++)
+            {
+                char ch = (charInfos != null && i < charInfos.Length) ? charInfos[i].character : 'a';
+                float w = GetCharacterTimingWeight(ch);
+                totalWeight += w;
+                _charCumulativeTimes[i + 1] = totalWeight;
+            }
+
+            float invTotal = totalWeight > 0.001f ? (totalDuration / totalWeight) : 0f;
+            for (int i = 1; i <= _bodyTotalChars; i++)
+            {
+                _charCumulativeTimes[i] *= invTotal;
+            }
+        }
+
+        private static float GetCharacterTimingWeight(char ch)
+        {
+            if (char.IsWhiteSpace(ch)) return 0.55f;
+            return ch switch
+            {
+                ',' or ';' or ':' => 3.2f,
+                '.' or '?' or '!' or '…' or '—' => 5.5f,
+                _ => 1.0f
+            };
+        }
+
+        private static string GarblePreservingRichTags(string richText, float clarity01)
+        {
+            if (string.IsNullOrEmpty(richText)) return richText;
+            var sb = new System.Text.StringBuilder(richText.Length);
+            bool insideTag = false;
+            int visibleIdx = 0;
+            float garbleProb = Mathf.Clamp01((0.85f - clarity01) / 0.85f) * 0.72f;
+
+            for (int i = 0; i < richText.Length; i++)
+            {
+                char c = richText[i];
+                if (c == '<')
+                {
+                    insideTag = true;
+                    sb.Append(c);
+                    continue;
+                }
+                if (c == '>')
+                {
+                    insideTag = false;
+                    sb.Append(c);
+                    continue;
+                }
+                if (insideTag || !char.IsLetterOrDigit(c))
+                {
+                    sb.Append(c);
+                    continue;
+                }
+
+                visibleIdx++;
+                int hash = ((visibleIdx * 73856093) ^ 19349663) & 0x7FFFFFFF;
+                float roll = (hash % 1000) / 1000f;
+                if (roll < garbleProb)
+                {
+                    sb.Append((hash & 3) == 0 ? '—' : ((hash & 3) == 1 ? '…' : '·'));
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static string GarblePlainText(string text, float clarity01, int seedOffset)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            var chars = text.ToCharArray();
+            float garbleProb = Mathf.Clamp01((0.85f - clarity01) / 0.85f) * 0.72f;
+            for (int i = 0; i < chars.Length; i++)
+            {
+                if (!char.IsLetterOrDigit(chars[i])) continue;
+                int hash = (((i + seedOffset + 1) * 73856093) ^ 83492791) & 0x7FFFFFFF;
+                if ((hash % 1000) / 1000f < garbleProb)
+                {
+                    chars[i] = (hash & 1) == 0 ? '…' : '—';
+                }
+            }
+            return new string(chars);
         }
 
         private void EnsureFireMissionPanelBuilt()

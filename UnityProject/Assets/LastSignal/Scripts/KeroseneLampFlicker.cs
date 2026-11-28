@@ -31,6 +31,8 @@ namespace LastSignal
         private float _intensityMultiplier = 1f;
         private float _shudderStrength;
         private float _shudderPhase;
+        private bool _anxiousFlickerMode;
+        private float _anxiousDipTimer = 4f;
 
         /// <summary>
         /// Внешний множитель яркости лампы (0 = потушена, 1 = нормальное горение).
@@ -40,6 +42,15 @@ namespace LastSignal
         {
             get => _intensityMultiplier;
             set => _intensityMultiplier = Mathf.Clamp01(value);
+        }
+
+        /// <summary>
+        /// В Ночь 3 лампа периодически тревожно мигает/подёргивается.
+        /// </summary>
+        public bool AnxiousFlickerMode
+        {
+            get => _anxiousFlickerMode;
+            set => _anxiousFlickerMode = value;
         }
 
         /// <summary>
@@ -79,6 +90,16 @@ namespace LastSignal
         private void Update()
         {
             float t = Time.time;
+
+            if (_anxiousFlickerMode && _intensityMultiplier > 0.1f)
+            {
+                _anxiousDipTimer -= Time.deltaTime;
+                if (_anxiousDipTimer <= 0f)
+                {
+                    _anxiousDipTimer = Random.Range(3.5f, 8.5f);
+                    TriggerFlameShudder(Random.Range(0.42f, 0.78f));
+                }
+            }
 
             if (_shudderStrength > 0.001f)
             {
