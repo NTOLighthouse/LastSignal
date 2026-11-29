@@ -1,8 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -38,12 +41,30 @@ namespace LastSignal.StoryCore
 
         private Coroutine _activeCoroutine;
         private Coroutine _flashCoroutine;
+        private Coroutine _summaryRevealCoroutine;
         private Action _onRestartCallback;
         private Action _onSecondaryRestartCallback;
         private bool _isHoldingOpaqueBlack;
         private UnityEngine.UI.Image _flashOverlayImage;
         private AudioSource _endingVoiceSource;
+        private AudioSource _uiTickSource;
         private UnityEngine.UI.Button _secondaryRestartButton;
+
+        // Стилизованный бланк журнала связи для экрана смерти и всех 5 финалов
+        private GameObject _journalSheetRoot;
+        private RectTransform _stampContainer;
+        private UnityEngine.UI.Image _stampBorderImage;
+        private UnityEngine.UI.Image _stampInnerBorderImage;
+        private UnityEngine.UI.Image _stampWashImage;
+        private TMP_Text _stampTitleText;
+        private TMP_Text _sheetSubtitleText;
+        private Transform _sheetRowsContainer;
+        private readonly List<TMP_Text> _spawnedRowTexts = new List<TMP_Text>();
+        private UnityEngine.UI.Button _sheetReplayNightBtn;
+        private TMP_Text _sheetReplayNightLabel;
+        private UnityEngine.UI.Button _sheetRestartAllBtn;
+        private UnityEngine.UI.Button _sheetQuitBtn;
+        private static Sprite _cachedVignetteSprite;
 
         public event Action OnContinueRequested;
         public event Action OnRestartRequested;
@@ -86,6 +107,7 @@ namespace LastSignal.StoryCore
 
             if (overlayRoot != null) overlayRoot.SetActive(true);
             if (summaryGroup != null) summaryGroup.SetActive(false);
+            if (_journalSheetRoot != null) _journalSheetRoot.SetActive(false);
             if (typewriterGroup != null) typewriterGroup.SetActive(false);
 
             if (overlayCanvasGroup != null)
@@ -112,8 +134,10 @@ namespace LastSignal.StoryCore
         }
 
         /// <summary>
-        /// Показывает финальный титр ночи на чёрном экране: сначала печатает основной текст,
-        /// после паузы выводит подзаголовок следующей ночи (например, «Ночь вторая. Чужие голоса»).
+        /// Показывает единый титр перехода между ночами на чёрном экране:
+        /// плавно уводит сцену в чёрный, в полной темноте вызывает <paramref name="onMidBlackScreen"/>
+        /// (для перестройки комнаты и подготовки новой ночи без второго затемнения),
+        /// печатает основной текст и подзаголовок новой ночи, затем плавно проявляет сцену новой ночи.
         /// </summary>
         public Coroutine ShowNightClosingCard(
             string mainText,
@@ -121,7 +145,8 @@ namespace LastSignal.StoryCore
             float subtitleDelaySeconds,
             float holdAfterSubtitleSeconds,
             bool fadeOutAtEnd,
-            Action onFinished = null)
+            Action onFinished = null,
+            Action onMidBlackScreen = null)
         {
             StopActiveRoutine();
             _activeCoroutine = StartCoroutine(NightClosingCardRoutine(
@@ -130,7 +155,8 @@ namespace LastSignal.StoryCore
                 subtitleDelaySeconds,
                 holdAfterSubtitleSeconds,
                 fadeOutAtEnd,
-                onFinished));
+                onFinished,
+                onMidBlackScreen));
             return _activeCoroutine;
         }
 
@@ -240,23 +266,13 @@ namespace LastSignal.StoryCore
             float waitZima = resolvedZima != null ? Mathf.Max(2.2f, resolvedZima.length + 0.6f) : 3.2f;
             yield return WaitUnscaledSeconds(waitZima);
 
-            // 4. Экран итогов: лист журнала с одной строкой и кнопка «Переиграть Ночь 2».
-            GameplayInputGate.AcquireBlock(this, hideReticle: false);
-            if (typewriterGroup != null) typewriterGroup.SetActive(false);
-            if (summaryGroup != null) summaryGroup.SetActive(true);
-
-            if (endingTitleText != null) endingTitleText.text = "РАННЯЯ КОНЦОВКА · «АДРЕС»";
-            if (endingSubtitleText != null) endingSubtitleText.text = "Узел „Маяк“ прекратил работу в 02:43. Ефрейтор Ларин погиб.";
-            if (journalRowsText != null)
-            {
-                journalRowsText.text = "ЛИСТ ЖУРНАЛА СВЯЗИ · УЗЕЛ «МАЯК»\n\nСкворец. Адрес назван. 02:43";
-            }
-
-            if (restartButton != null)
-            {
-                TMP_Text btnLabel = restartButton.GetComponentInChildren<TMP_Text>(true);
-                if (btnLabel != null) btnLabel.text = "Переиграть Ночь 2";
-            }
+            // 4. Экран итогов: бланк журнала связи с красным штампом и строкой «Скворец. Адрес назван. 02:43».
+            ShowStyledJournalSummary(
+                EndingType.Address,
+                flags: null,
+                replayButtonLabel: "[ Переиграть Ночь 2 ]",
+                onReplayNight: onReplayNight2,
+                onRestartAll: null);
 
             _activeCoroutine = null;
         }
@@ -508,7 +524,17 @@ namespace LastSignal.StoryCore
 
             if (subtitleUI != null)
             {
-                subtitleUI.ShowLine(speaker, color, text, null, targetRevealDuration: dur, isItalic: isItalic);
+                subtitleUI.ShowLine(
+                    speaker,
+                    color,
+                    text,
+                    null,
+                    targetRevealDuration: dur,
+                    isItalic: isItalic,
+                    hasVoiceClip: clip != null && clip.length > 0.05f,
+                    callId: "epilogue",
+                    nodeId: lineId,
+                    lineId: lineId);
             }
 
             if (clip != null && clip.length > 0.05f && _endingVoiceSource != null)
@@ -557,6 +583,7 @@ namespace LastSignal.StoryCore
         {
             if (overlayRoot != null) overlayRoot.SetActive(true);
             if (summaryGroup != null) summaryGroup.SetActive(false);
+            if (_journalSheetRoot != null) _journalSheetRoot.SetActive(false);
             if (typewriterGroup != null) typewriterGroup.SetActive(false);
             if (overlayCanvasGroup != null)
             {
@@ -577,6 +604,7 @@ namespace LastSignal.StoryCore
             }
             if (overlayRoot != null) overlayRoot.SetActive(true);
             if (summaryGroup != null) summaryGroup.SetActive(false);
+            if (_journalSheetRoot != null) _journalSheetRoot.SetActive(false);
             if (typewriterGroup != null) typewriterGroup.SetActive(false);
             if (overlayCanvasGroup != null) overlayCanvasGroup.alpha = 1f;
 
@@ -632,76 +660,23 @@ namespace LastSignal.StoryCore
             Action onReplayNight3,
             Action onRestartNight1)
         {
-            _isHoldingOpaqueBlack = false;
-            _onRestartCallback = onReplayNight3;
-            _onSecondaryRestartCallback = onRestartNight1;
-
-            GameplayInputGate.AcquireBlock(this, hideReticle: false);
-
-            if (overlayRoot != null) overlayRoot.SetActive(true);
-            if (typewriterGroup != null) typewriterGroup.SetActive(false);
-            if (summaryGroup != null) summaryGroup.SetActive(true);
-
-            if (overlayCanvasGroup != null)
-            {
-                overlayCanvasGroup.alpha = 1f;
-                overlayCanvasGroup.blocksRaycasts = true;
-                overlayCanvasGroup.interactable = true;
-            }
-
-            GetEndingHeader(ending, out string title, out string subtitle);
-            if (endingTitleText != null) endingTitleText.text = title;
-            if (endingSubtitleText != null) endingSubtitleText.text = subtitle;
-            if (journalRowsText != null) journalRowsText.text = BuildJournalSummaryText(ending, flags);
-
-            if (restartButton != null)
-            {
-                TMP_Text lbl1 = restartButton.GetComponentInChildren<TMP_Text>(true);
-                if (lbl1 != null) lbl1.text = "Переиграть Ночь 3";
-
-                EnsureSecondaryRestartButton();
-                if (_secondaryRestartButton != null)
-                {
-                    _secondaryRestartButton.gameObject.SetActive(onRestartNight1 != null);
-                }
-            }
-        }
-
-        private void EnsureSecondaryRestartButton()
-        {
-            if (_secondaryRestartButton != null || restartButton == null) return;
-            _secondaryRestartButton = Instantiate(restartButton, restartButton.transform.parent);
-            _secondaryRestartButton.gameObject.name = "RestartNight1Button";
-            TMP_Text lbl = _secondaryRestartButton.GetComponentInChildren<TMP_Text>(true);
-            if (lbl != null) lbl.text = "Начать с Ночи 1";
-            _secondaryRestartButton.onClick.RemoveAllListeners();
-            _secondaryRestartButton.onClick.AddListener(() => _onSecondaryRestartCallback?.Invoke());
+            ShowStyledJournalSummary(
+                ending,
+                flags,
+                replayButtonLabel: "[ Переиграть ночь ]",
+                onReplayNight: onReplayNight3,
+                onRestartAll: onRestartNight1);
         }
 
         public void ShowEndingAndSummary(EndingType ending, StoryFlagsState flags, Action onRestart)
         {
             StopActiveRoutine();
-            _isHoldingOpaqueBlack = false;
-            _onRestartCallback = onRestart;
-
-            // Блокируем игровой мир, но оставляем прицел/курсор видимым для нажатия кнопки перезапуска.
-            GameplayInputGate.AcquireBlock(this, hideReticle: false);
-
-            if (overlayRoot != null) overlayRoot.SetActive(true);
-            if (typewriterGroup != null) typewriterGroup.SetActive(false);
-            if (summaryGroup != null) summaryGroup.SetActive(true);
-
-            if (overlayCanvasGroup != null)
-            {
-                overlayCanvasGroup.alpha = 1f;
-                overlayCanvasGroup.blocksRaycasts = true;
-                overlayCanvasGroup.interactable = true;
-            }
-
-            GetEndingHeader(ending, out string title, out string subtitle);
-            if (endingTitleText != null) endingTitleText.text = title;
-            if (endingSubtitleText != null) endingSubtitleText.text = subtitle;
-            if (journalRowsText != null) journalRowsText.text = BuildJournalSummaryText(ending, flags);
+            ShowStyledJournalSummary(
+                ending,
+                flags,
+                replayButtonLabel: "[ Переиграть ночь ]",
+                onReplayNight: onRestart,
+                onRestartAll: null);
         }
 
         public void HideImmediate()
@@ -719,6 +694,7 @@ namespace LastSignal.StoryCore
 
             if (typewriterGroup != null) typewriterGroup.SetActive(false);
             if (summaryGroup != null) summaryGroup.SetActive(false);
+            if (_journalSheetRoot != null) _journalSheetRoot.SetActive(false);
             if (overlayRoot != null) overlayRoot.SetActive(false);
         }
 
@@ -821,7 +797,8 @@ namespace LastSignal.StoryCore
             float subtitleDelaySeconds,
             float holdAfterSubtitleSeconds,
             bool fadeOutAtEnd,
-            Action onFinished)
+            Action onFinished,
+            Action onMidBlackScreen = null)
         {
             GameplayInputGate.AcquireBlock(this, hideReticle: true);
 
@@ -844,6 +821,7 @@ namespace LastSignal.StoryCore
             }
 
             _isHoldingOpaqueBlack = true;
+            onMidBlackScreen?.Invoke();
             yield return WaitUnscaledSeconds(0.45f);
 
             int mainCharCount = 0;
@@ -1030,6 +1008,666 @@ namespace LastSignal.StoryCore
             {
                 StopCoroutine(_activeCoroutine);
                 _activeCoroutine = null;
+            }
+            if (_summaryRevealCoroutine != null)
+            {
+                StopCoroutine(_summaryRevealCoroutine);
+                _summaryRevealCoroutine = null;
+            }
+        }
+
+        // =========================================================================
+        // СТИЛИЗОВАННЫЙ БЛАНК ЖУРНАЛА СВЯЗИ (ЭКРАН СМЕРТИ И ВСЕХ 5 ФИНАЛОВ)
+        // =========================================================================
+
+        private static readonly Color SheetBgColor       = new Color(0.106f, 0.086f, 0.071f, 0.98f); // #1B1612
+        private static readonly Color SheetFrameOuter    = new Color(0.898f, 0.604f, 0.220f, 0.85f); // #E59A38
+        private static readonly Color SheetFrameInner    = new Color(0.450f, 0.345f, 0.225f, 0.50f);
+        private static readonly Color StampRedInk        = new Color(0.788f, 0.251f, 0.220f, 0.96f); // #C94038
+        private static readonly Color StampAmberInk      = new Color(0.898f, 0.604f, 0.220f, 0.96f); // #E59A38
+        private static readonly Color StampGreenInk      = new Color(0.361f, 0.878f, 0.541f, 0.96f); // #5CE08A
+        private static readonly Color SheetInkMain       = new Color(0.935f, 0.885f, 0.780f, 1.00f);
+        private static readonly Color SheetInkMuted      = new Color(0.700f, 0.625f, 0.515f, 0.90f);
+        private static readonly Color SheetBtnBg         = new Color(0.145f, 0.118f, 0.095f, 0.96f);
+        private static readonly Color SheetBtnHoverBg    = new Color(0.260f, 0.190f, 0.105f, 0.98f);
+        private static readonly Color SheetBtnBorder     = new Color(0.480f, 0.360f, 0.210f, 0.72f);
+
+        private void ShowStyledJournalSummary(
+            EndingType ending,
+            StoryFlagsState flags,
+            string replayButtonLabel,
+            Action onReplayNight,
+            Action onRestartAll)
+        {
+            _isHoldingOpaqueBlack = false;
+            _onRestartCallback = onReplayNight;
+            _onSecondaryRestartCallback = onRestartAll;
+
+            GameplayInputGate.AcquireBlock(this, hideReticle: false);
+
+            if (overlayRoot != null) overlayRoot.SetActive(true);
+            if (typewriterGroup != null) typewriterGroup.SetActive(false);
+            if (summaryGroup != null) summaryGroup.SetActive(false);
+
+            if (overlayCanvasGroup != null)
+            {
+                overlayCanvasGroup.alpha = 1f;
+                overlayCanvasGroup.blocksRaycasts = true;
+                overlayCanvasGroup.interactable = true;
+            }
+
+            EnsureJournalSheetBuilt();
+            if (_journalSheetRoot == null) return;
+
+            _journalSheetRoot.SetActive(true);
+            _journalSheetRoot.transform.SetAsLastSibling();
+
+            // Настройка наклонного штампа по типу концовки
+            GetStampVisuals(ending, out string stampLabel, out Color stampColor, out float tiltDeg);
+            GetEndingHeader(ending, out _, out string subtitle);
+
+            if (_stampContainer != null)
+            {
+                _stampContainer.localRotation = Quaternion.Euler(0f, 0f, tiltDeg);
+            }
+            if (_stampBorderImage != null) _stampBorderImage.color = stampColor;
+            if (_stampInnerBorderImage != null) _stampInnerBorderImage.color = new Color(stampColor.r, stampColor.g, stampColor.b, 0.65f);
+            if (_stampWashImage != null) _stampWashImage.color = new Color(stampColor.r, stampColor.g, stampColor.b, 0.10f);
+            if (_stampTitleText != null)
+            {
+                _stampTitleText.text = stampLabel;
+                _stampTitleText.color = stampColor;
+            }
+            if (_sheetSubtitleText != null)
+            {
+                _sheetSubtitleText.text = subtitle;
+            }
+
+            // Кнопка переигрывания ночи
+            if (_sheetReplayNightLabel != null)
+            {
+                _sheetReplayNightLabel.text = string.IsNullOrWhiteSpace(replayButtonLabel) ? "[ Переиграть ночь ]" : replayButtonLabel;
+            }
+            if (_sheetReplayNightBtn != null)
+            {
+                _sheetReplayNightBtn.gameObject.SetActive(onReplayNight != null);
+            }
+
+            // Построчный список судеб персонажей (или лаконичная строка для «Адрес»)
+            List<string> lines = BuildJournalSummaryLines(ending, flags);
+            if (_summaryRevealCoroutine != null)
+            {
+                StopCoroutine(_summaryRevealCoroutine);
+            }
+            _summaryRevealCoroutine = StartCoroutine(RevealJournalRowsRoutine(lines, isAddressEnding: ending == EndingType.Address));
+        }
+
+        private static void GetStampVisuals(EndingType ending, out string stampText, out Color inkColor, out float tiltDeg)
+        {
+            switch (ending)
+            {
+                case EndingType.Address:
+                    stampText = "АДРЕС НАЗВАН · УЗЕЛ УНИЧТОЖЕН";
+                    inkColor = StampRedInk;
+                    tiltDeg = -3.6f;
+                    break;
+                case EndingType.Silence:
+                    stampText = "ТИШИНА · СВЯЗЬ ПОТЕРЯНА";
+                    inkColor = StampRedInk;
+                    tiltDeg = -3.2f;
+                    break;
+                case EndingType.ForeignVoice:
+                    stampText = "ЧУЖОЙ ГОЛОС · КОМПРОМЕТАЦИЯ";
+                    inkColor = StampRedInk;
+                    tiltDeg = -3.8f;
+                    break;
+                case EndingType.MayakBurns:
+                    stampText = "МАЯК ГОРИТ · СМЕНА ЗАВЕРШЕНА";
+                    inkColor = StampGreenInk;
+                    tiltDeg = -2.4f;
+                    break;
+                case EndingType.OrdersAreOrders:
+                    stampText = "ПРИКАЗ ЕСТЬ ПРИКАЗ";
+                    inkColor = StampAmberInk;
+                    tiltDeg = -2.8f;
+                    break;
+                case EndingType.FireOnMyself:
+                    stampText = "ОГОНЬ НА СЕБЯ · РУБЕЖ УДЕРЖАН";
+                    inkColor = StampAmberInk;
+                    tiltDeg = -3.0f;
+                    break;
+                default:
+                    stampText = "ИТОГИ СМЕНЫ · УЗЕЛ «МАЯК»";
+                    inkColor = StampAmberInk;
+                    tiltDeg = -2.2f;
+                    break;
+            }
+        }
+
+        private static List<string> BuildJournalSummaryLines(EndingType ending, StoryFlagsState flags)
+        {
+            var rows = new List<string>();
+            if (ending == EndingType.Address)
+            {
+                rows.Add("Скворец. Адрес назван. 02:43");
+                return rows;
+            }
+
+            bool bridgeBlownEarly = flags != null && flags.BridgeBlownEarly;
+            bool battalionSaved = ending == EndingType.MayakBurns && !bridgeBlownEarly;
+            bool topolAlive = flags != null && flags.GetFlag(StoryFlag.TopolSaved) && battalionSaved;
+            bool sorokaAlive = flags == null || flags.GetFlag(StoryFlag.SorokaAlive);
+            bool romashkaAlive = battalionSaved;
+            bool shiloAlive = flags != null && flags.GetFlag(StoryFlag.ShiloSignalUnderstood);
+
+            string FormatRow(string callsign, bool alive, string nightTag)
+            {
+                string statusHtml = alive
+                    ? "<color=#5CE08A>на связи</color>"
+                    : "<color=#C94038>на связь не выходит</color>";
+                return $"<b>{callsign}</b>   <color=#7A6852>—</color>   {statusHtml}   <color=#8C7B66><size=85%>({nightTag})</size></color>";
+            }
+
+            rows.Add(FormatRow("ЁЖ", battalionSaved, "Ночь 3"));
+            rows.Add(FormatRow("ТОПОЛЬ", topolAlive, "Ночь 2–3"));
+            rows.Add(FormatRow("СОРОКА", sorokaAlive, "Ночь 2"));
+            rows.Add(FormatRow("РОМАШКА", romashkaAlive, "Ночь 3"));
+            rows.Add(FormatRow("ШИЛО", shiloAlive, "Ночь 3"));
+            rows.Add(FormatRow("КОБРА", battalionSaved, "Ночь 3"));
+            return rows;
+        }
+
+        private IEnumerator RevealJournalRowsRoutine(List<string> lines, bool isAddressEnding)
+        {
+            if (_sheetRowsContainer == null) yield break;
+
+            for (int i = 0; i < _spawnedRowTexts.Count; i++)
+            {
+                if (_spawnedRowTexts[i] != null)
+                {
+                    Destroy(_spawnedRowTexts[i].gameObject);
+                }
+            }
+            _spawnedRowTexts.Clear();
+
+            TMP_FontAsset font = ResolveUiFont();
+            yield return WaitUnscaledSeconds(0.22f);
+
+            for (int i = 0; i < lines.Count; i++)
+            {
+                GameObject rowGo = new GameObject($"FateRow_{i}", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(UnityEngine.UI.LayoutElement));
+                rowGo.transform.SetParent(_sheetRowsContainer, false);
+
+                var tmp = rowGo.GetComponent<TextMeshProUGUI>();
+                tmp.font = font;
+                tmp.text = lines[i];
+                tmp.fontSize = isAddressEnding ? 24f : 19f;
+                tmp.fontStyle = isAddressEnding ? FontStyles.Bold : FontStyles.Normal;
+                tmp.characterSpacing = isAddressEnding ? 2.0f : 1.0f;
+                tmp.color = isAddressEnding ? new Color(0.96f, 0.86f, 0.72f, 1f) : SheetInkMain;
+                tmp.alignment = isAddressEnding ? TextAlignmentOptions.Center : TextAlignmentOptions.MidlineLeft;
+                tmp.raycastTarget = false;
+
+                var le = rowGo.GetComponent<UnityEngine.UI.LayoutElement>();
+                le.minHeight = isAddressEnding ? 44f : 32f;
+                le.preferredHeight = isAddressEnding ? 44f : 32f;
+
+                _spawnedRowTexts.Add(tmp);
+                PlayUiTick(pitch: isAddressEnding ? 0.82f : (0.96f + i * 0.02f), volume: 0.42f);
+
+                // Построчная печать с коротким интервалом
+                yield return WaitUnscaledSeconds(0.26f);
+            }
+
+            _summaryRevealCoroutine = null;
+        }
+
+        private void EnsureJournalSheetBuilt()
+        {
+            if (_journalSheetRoot != null) return;
+
+            Transform parent = overlayRoot != null ? overlayRoot.transform : transform;
+            TMP_FontAsset font = ResolveUiFont();
+
+            // Полноэкранная подложка с виньеткой керосиновой лампы
+            _journalSheetRoot = new GameObject("StyledJournalSummaryRoot", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            _journalSheetRoot.transform.SetParent(parent, false);
+            var rootRt = _journalSheetRoot.GetComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            var backdropImg = _journalSheetRoot.GetComponent<UnityEngine.UI.Image>();
+            backdropImg.sprite = null;
+            backdropImg.color = new Color(0.035f, 0.028f, 0.022f, 0.96f);
+            backdropImg.raycastTarget = true;
+
+            // Виньетка тёплой керосиновой лампы по краям экрана
+            GameObject vigGo = new GameObject("KeroseneVignette", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            vigGo.transform.SetParent(_journalSheetRoot.transform, false);
+            var vigRt = vigGo.GetComponent<RectTransform>();
+            vigRt.anchorMin = Vector2.zero;
+            vigRt.anchorMax = Vector2.one;
+            vigRt.offsetMin = Vector2.zero;
+            vigRt.offsetMax = Vector2.zero;
+            var vigImg = vigGo.GetComponent<UnityEngine.UI.Image>();
+            vigImg.sprite = GetOrCreateKeroseneVignetteSprite();
+            vigImg.color = Color.white;
+            vigImg.raycastTarget = false;
+
+            // Внешняя типографская рамка бланка (#E59A38)
+            GameObject cardOuter = new GameObject("JournalCardOuter", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.VerticalLayoutGroup));
+            cardOuter.transform.SetParent(_journalSheetRoot.transform, false);
+            var cardRt = cardOuter.GetComponent<RectTransform>();
+            cardRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRt.pivot = new Vector2(0.5f, 0.5f);
+            cardRt.sizeDelta = new Vector2(780f, 600f);
+
+            var cardOuterImg = cardOuter.GetComponent<UnityEngine.UI.Image>();
+            cardOuterImg.sprite = null;
+            cardOuterImg.color = SheetFrameOuter;
+            var outerVlg = cardOuter.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            outerVlg.padding = new RectOffset(2, 2, 2, 2);
+            outerVlg.childControlWidth = true;
+            outerVlg.childControlHeight = true;
+            outerVlg.childForceExpandWidth = true;
+            outerVlg.childForceExpandHeight = true;
+
+            // Тёмный бланк (#1B1612)
+            GameObject cardBody = new GameObject("JournalCardBody", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.VerticalLayoutGroup));
+            cardBody.transform.SetParent(cardOuter.transform, false);
+            var bodyImg = cardBody.GetComponent<UnityEngine.UI.Image>();
+            bodyImg.sprite = null;
+            bodyImg.color = SheetBgColor;
+            var bodyPad = cardBody.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            bodyPad.padding = new RectOffset(8, 8, 8, 8);
+            bodyPad.childControlWidth = true;
+            bodyPad.childControlHeight = true;
+            bodyPad.childForceExpandWidth = true;
+            bodyPad.childForceExpandHeight = true;
+
+            // Внутренняя типографская рамка (двойной кант)
+            GameObject innerBorder = new GameObject("InnerTypographicBorder", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.VerticalLayoutGroup));
+            innerBorder.transform.SetParent(cardBody.transform, false);
+            var innerBorderImg = innerBorder.GetComponent<UnityEngine.UI.Image>();
+            innerBorderImg.sprite = null;
+            innerBorderImg.color = SheetFrameInner;
+            var innerBorderVlg = innerBorder.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            innerBorderVlg.padding = new RectOffset(1, 1, 1, 1);
+            innerBorderVlg.childControlWidth = true;
+            innerBorderVlg.childControlHeight = true;
+            innerBorderVlg.childForceExpandWidth = true;
+            innerBorderVlg.childForceExpandHeight = true;
+
+            GameObject content = new GameObject("SheetContent", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.VerticalLayoutGroup));
+            content.transform.SetParent(innerBorder.transform, false);
+            var contentBg = content.GetComponent<UnityEngine.UI.Image>();
+            contentBg.sprite = null;
+            contentBg.color = SheetBgColor;
+
+            var vlg = content.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(36, 36, 24, 24);
+            vlg.spacing = 14f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            // Шапка типографского бланка
+            GameObject headerMeta = new GameObject("DocHeader", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(UnityEngine.UI.LayoutElement));
+            headerMeta.transform.SetParent(content.transform, false);
+            var metaTmp = headerMeta.GetComponent<TextMeshProUGUI>();
+            metaTmp.font = font;
+            metaTmp.text = "ФОРМА № 4-С   ·   ЖУРНАЛ ДЕЖУРНОГО СВЯЗИСТА   ·   УЗЕЛ «МАЯК»";
+            metaTmp.fontSize = 12.5f;
+            metaTmp.fontStyle = FontStyles.Bold;
+            metaTmp.characterSpacing = 3.2f;
+            metaTmp.color = SheetInkMuted;
+            metaTmp.alignment = TextAlignmentOptions.Center;
+            metaTmp.raycastTarget = false;
+            var metaLe = headerMeta.GetComponent<UnityEngine.UI.LayoutElement>();
+            metaLe.minHeight = 20f;
+
+            CreateSheetRule(content.transform, SheetFrameInner);
+
+            // Наклонный «штамп» концовки
+            GameObject stampHolder = new GameObject("StampHolder", typeof(RectTransform), typeof(UnityEngine.UI.LayoutElement));
+            stampHolder.transform.SetParent(content.transform, false);
+            var stampHolderLe = stampHolder.GetComponent<UnityEngine.UI.LayoutElement>();
+            stampHolderLe.minHeight = 76f;
+            stampHolderLe.preferredHeight = 76f;
+
+            GameObject stampOuter = new GameObject("EndingStamp", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            stampOuter.transform.SetParent(stampHolder.transform, false);
+            _stampContainer = stampOuter.GetComponent<RectTransform>();
+            _stampContainer.anchorMin = new Vector2(0.5f, 0.5f);
+            _stampContainer.anchorMax = new Vector2(0.5f, 0.5f);
+            _stampContainer.pivot = new Vector2(0.5f, 0.5f);
+            _stampContainer.sizeDelta = new Vector2(560f, 58f);
+            _stampBorderImage = stampOuter.GetComponent<UnityEngine.UI.Image>();
+            _stampBorderImage.sprite = null;
+            _stampBorderImage.color = StampRedInk;
+            _stampBorderImage.raycastTarget = false;
+
+            GameObject stampCut = new GameObject("StampCut", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            stampCut.transform.SetParent(stampOuter.transform, false);
+            var cutRt = stampCut.GetComponent<RectTransform>();
+            cutRt.anchorMin = Vector2.zero;
+            cutRt.anchorMax = Vector2.one;
+            cutRt.offsetMin = new Vector2(3f, 3f);
+            cutRt.offsetMax = new Vector2(-3f, -3f);
+            var cutImg = stampCut.GetComponent<UnityEngine.UI.Image>();
+            cutImg.sprite = null;
+            cutImg.color = SheetBgColor;
+            cutImg.raycastTarget = false;
+
+            GameObject stampInner = new GameObject("StampInnerBorder", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            stampInner.transform.SetParent(stampCut.transform, false);
+            var innerRt = stampInner.GetComponent<RectTransform>();
+            innerRt.anchorMin = Vector2.zero;
+            innerRt.anchorMax = Vector2.one;
+            innerRt.offsetMin = new Vector2(2f, 2f);
+            innerRt.offsetMax = new Vector2(-2f, -2f);
+            _stampInnerBorderImage = stampInner.GetComponent<UnityEngine.UI.Image>();
+            _stampInnerBorderImage.sprite = null;
+            _stampInnerBorderImage.color = StampRedInk;
+            _stampInnerBorderImage.raycastTarget = false;
+
+            GameObject stampWash = new GameObject("StampWash", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            stampWash.transform.SetParent(stampInner.transform, false);
+            var washRt = stampWash.GetComponent<RectTransform>();
+            washRt.anchorMin = Vector2.zero;
+            washRt.anchorMax = Vector2.one;
+            washRt.offsetMin = new Vector2(1.5f, 1.5f);
+            washRt.offsetMax = new Vector2(-1.5f, -1.5f);
+            _stampWashImage = stampWash.GetComponent<UnityEngine.UI.Image>();
+            _stampWashImage.sprite = null;
+            _stampWashImage.color = new Color(StampRedInk.r, StampRedInk.g, StampRedInk.b, 0.10f);
+            _stampWashImage.raycastTarget = false;
+
+            GameObject stampLblGo = new GameObject("StampTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
+            stampLblGo.transform.SetParent(stampWash.transform, false);
+            var stampLblRt = stampLblGo.GetComponent<RectTransform>();
+            stampLblRt.anchorMin = Vector2.zero;
+            stampLblRt.anchorMax = Vector2.one;
+            stampLblRt.offsetMin = new Vector2(12f, 2f);
+            stampLblRt.offsetMax = new Vector2(-12f, -2f);
+            _stampTitleText = stampLblGo.GetComponent<TextMeshProUGUI>();
+            _stampTitleText.font = font;
+            _stampTitleText.fontSize = 21f;
+            _stampTitleText.fontStyle = FontStyles.Bold;
+            _stampTitleText.characterSpacing = 3.6f;
+            _stampTitleText.alignment = TextAlignmentOptions.Center;
+            _stampTitleText.raycastTarget = false;
+
+            // Краткая сводка под штампом
+            GameObject subGo = new GameObject("EndingSubtitle", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(UnityEngine.UI.LayoutElement));
+            subGo.transform.SetParent(content.transform, false);
+            _sheetSubtitleText = subGo.GetComponent<TextMeshProUGUI>();
+            _sheetSubtitleText.font = font;
+            _sheetSubtitleText.fontSize = 15.5f;
+            _sheetSubtitleText.fontStyle = FontStyles.Italic;
+            _sheetSubtitleText.color = SheetInkMuted;
+            _sheetSubtitleText.alignment = TextAlignmentOptions.Center;
+            _sheetSubtitleText.raycastTarget = false;
+            var subLe = subGo.GetComponent<UnityEngine.UI.LayoutElement>();
+            subLe.minHeight = 36f;
+
+            CreateSheetRule(content.transform, new Color(SheetFrameOuter.r, SheetFrameOuter.g, SheetFrameOuter.b, 0.30f));
+
+            // Контейнер построчного списка судеб
+            GameObject rowsGo = new GameObject("FateRowsContainer", typeof(RectTransform), typeof(UnityEngine.UI.VerticalLayoutGroup), typeof(UnityEngine.UI.LayoutElement));
+            rowsGo.transform.SetParent(content.transform, false);
+            var rowsVlg = rowsGo.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            rowsVlg.padding = new RectOffset(28, 28, 6, 6);
+            rowsVlg.spacing = 6f;
+            rowsVlg.childAlignment = TextAnchor.MiddleCenter;
+            rowsVlg.childControlWidth = true;
+            rowsVlg.childControlHeight = true;
+            rowsVlg.childForceExpandWidth = true;
+            rowsVlg.childForceExpandHeight = false;
+            var rowsLe = rowsGo.GetComponent<UnityEngine.UI.LayoutElement>();
+            rowsLe.minHeight = 230f;
+            rowsLe.flexibleHeight = 1f;
+            _sheetRowsContainer = rowsGo.transform;
+
+            CreateSheetRule(content.transform, SheetFrameInner);
+
+            // Нижняя панель кнопок: [ Переиграть ночь ] [ Начать заново ] [ Выход ]
+            GameObject btnRow = new GameObject("ButtonsRow", typeof(RectTransform), typeof(UnityEngine.UI.HorizontalLayoutGroup), typeof(UnityEngine.UI.LayoutElement));
+            btnRow.transform.SetParent(content.transform, false);
+            var btnHlg = btnRow.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            btnHlg.spacing = 14f;
+            btnHlg.childAlignment = TextAnchor.MiddleCenter;
+            btnHlg.childControlWidth = true;
+            btnHlg.childControlHeight = true;
+            btnHlg.childForceExpandWidth = true;
+            btnHlg.childForceExpandHeight = false;
+            var btnRowLe = btnRow.GetComponent<UnityEngine.UI.LayoutElement>();
+            btnRowLe.minHeight = 44f;
+            btnRowLe.preferredHeight = 44f;
+
+            _sheetReplayNightBtn = CreateSheetButton(btnRow.transform, "[ Переиграть ночь ]", font, out _sheetReplayNightLabel, () =>
+            {
+                PlayUiTick(1.02f, 0.65f);
+                OnRestartRequested?.Invoke();
+                _onRestartCallback?.Invoke();
+            });
+
+            _sheetRestartAllBtn = CreateSheetButton(btnRow.transform, "[ Начать заново ]", font, out _, () =>
+            {
+                PlayUiTick(0.95f, 0.65f);
+                if (_onSecondaryRestartCallback != null)
+                {
+                    _onSecondaryRestartCallback.Invoke();
+                }
+                else
+                {
+                    GameplayInputGate.ReleaseBlock(this);
+                    SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                }
+            });
+
+            _sheetQuitBtn = CreateSheetButton(btnRow.transform, "[ Выход ]", font, out _, () =>
+            {
+                PlayUiTick(0.86f, 0.65f);
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+            });
+
+            _journalSheetRoot.SetActive(false);
+        }
+
+        private static void CreateSheetRule(Transform parent, Color color)
+        {
+            GameObject rule = new GameObject("Rule", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.LayoutElement));
+            rule.transform.SetParent(parent, false);
+            var img = rule.GetComponent<UnityEngine.UI.Image>();
+            img.sprite = null;
+            img.color = color;
+            img.raycastTarget = false;
+            var le = rule.GetComponent<UnityEngine.UI.LayoutElement>();
+            le.minHeight = 1f;
+            le.preferredHeight = 1f;
+        }
+
+        private static UnityEngine.UI.Button CreateSheetButton(
+            Transform parent,
+            string text,
+            TMP_FontAsset font,
+            out TMP_Text labelOut,
+            Action onClick)
+        {
+            GameObject go = new GameObject(
+                $"SheetBtn_{text}",
+                typeof(RectTransform),
+                typeof(UnityEngine.UI.Image),
+                typeof(UnityEngine.UI.Button),
+                typeof(UnityEngine.UI.LayoutElement),
+                typeof(JournalSheetButtonHover));
+            go.transform.SetParent(parent, false);
+
+            var borderImg = go.GetComponent<UnityEngine.UI.Image>();
+            borderImg.sprite = null;
+            borderImg.color = SheetBtnBorder;
+
+            var le = go.GetComponent<UnityEngine.UI.LayoutElement>();
+            le.minHeight = 42f;
+            le.preferredHeight = 42f;
+            le.flexibleWidth = 1f;
+
+            GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            fillGo.transform.SetParent(go.transform, false);
+            var fillRt = fillGo.GetComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.offsetMin = new Vector2(1.5f, 1.5f);
+            fillRt.offsetMax = new Vector2(-1.5f, -1.5f);
+            var fillImg = fillGo.GetComponent<UnityEngine.UI.Image>();
+            fillImg.sprite = null;
+            fillImg.color = SheetBtnBg;
+            fillImg.raycastTarget = false;
+
+            GameObject lblGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            lblGo.transform.SetParent(fillGo.transform, false);
+            var lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.anchorMin = Vector2.zero;
+            lblRt.anchorMax = Vector2.one;
+            lblRt.offsetMin = new Vector2(8f, 2f);
+            lblRt.offsetMax = new Vector2(-8f, -2f);
+
+            var tmp = lblGo.GetComponent<TextMeshProUGUI>();
+            tmp.font = font;
+            tmp.text = text;
+            tmp.fontSize = 15.5f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.characterSpacing = 1.6f;
+            tmp.color = SheetInkMain;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.raycastTarget = false;
+            labelOut = tmp;
+
+            var btn = go.GetComponent<UnityEngine.UI.Button>();
+            btn.transition = UnityEngine.UI.Selectable.Transition.None;
+            btn.targetGraphic = borderImg;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            var hover = go.GetComponent<JournalSheetButtonHover>();
+            hover.Configure(fillImg, borderImg, tmp, SheetBtnBg, SheetBtnHoverBg, SheetBtnBorder, SheetFrameOuter, SheetInkMain, new Color(1f, 0.94f, 0.78f, 1f));
+
+            return btn;
+        }
+
+        private TMP_FontAsset ResolveUiFont()
+        {
+            if (journalRowsText != null && journalRowsText.font != null) return journalRowsText.font;
+            if (endingTitleText != null && endingTitleText.font != null) return endingTitleText.font;
+            if (typewriterText != null && typewriterText.font != null) return typewriterText.font;
+            return TMP_Settings.defaultFontAsset;
+        }
+
+        private void PlayUiTick(float pitch, float volume)
+        {
+            if (_uiTickSource == null)
+            {
+                GameObject sfxGo = new GameObject("JournalUiTickSfx");
+                sfxGo.transform.SetParent(transform, false);
+                _uiTickSource = sfxGo.AddComponent<AudioSource>();
+                _uiTickSource.playOnAwake = false;
+                _uiTickSource.loop = false;
+                _uiTickSource.spatialBlend = 0f;
+            }
+
+            AudioClip click = ProceduralRadioAudio.GetRelayClick();
+            if (click != null)
+            {
+                _uiTickSource.pitch = pitch;
+                _uiTickSource.PlayOneShot(click, volume);
+            }
+        }
+
+        private static Sprite GetOrCreateKeroseneVignetteSprite()
+        {
+            if (_cachedVignetteSprite != null) return _cachedVignetteSprite;
+
+            const int size = 128;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y / (float)(size - 1)) * 2f - 1f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x / (float)(size - 1)) * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    // Тёплое янтарное свечение керосиновой лампы в центре + глубокая тёмная виньетка по краям
+                    float warmCenter = Mathf.Clamp01(1f - r * 1.05f) * 0.14f;
+                    float darkEdge = Mathf.SmoothStep(0.55f, 1.38f, r) * 0.78f;
+                    if (darkEdge > warmCenter)
+                    {
+                        pixels[y * size + x] = new Color(0.02f, 0.014f, 0.010f, darkEdge);
+                    }
+                    else
+                    {
+                        pixels[y * size + x] = new Color(0.90f, 0.58f, 0.20f, warmCenter);
+                    }
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            _cachedVignetteSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _cachedVignetteSprite;
+        }
+
+        private sealed class JournalSheetButtonHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            private UnityEngine.UI.Image _bg;
+            private UnityEngine.UI.Image _border;
+            private TMP_Text _label;
+            private Color _normalBg, _hoverBg, _normalBorder, _hoverBorder, _normalText, _hoverText;
+
+            public void Configure(
+                UnityEngine.UI.Image bg,
+                UnityEngine.UI.Image border,
+                TMP_Text label,
+                Color normalBg,
+                Color hoverBg,
+                Color normalBorder,
+                Color hoverBorder,
+                Color normalText,
+                Color hoverText)
+            {
+                _bg = bg;
+                _border = border;
+                _label = label;
+                _normalBg = normalBg;
+                _hoverBg = hoverBg;
+                _normalBorder = normalBorder;
+                _hoverBorder = hoverBorder;
+                _normalText = normalText;
+                _hoverText = hoverText;
+                Apply(false);
+            }
+
+            public void OnPointerEnter(PointerEventData eventData) => Apply(true);
+            public void OnPointerExit(PointerEventData eventData) => Apply(false);
+            private void OnDisable() => Apply(false);
+
+            private void Apply(bool hovered)
+            {
+                if (_bg != null) _bg.color = hovered ? _hoverBg : _normalBg;
+                if (_border != null) _border.color = hovered ? _hoverBorder : _normalBorder;
+                if (_label != null) _label.color = hovered ? _hoverText : _normalText;
             }
         }
 

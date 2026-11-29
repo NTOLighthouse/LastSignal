@@ -16,6 +16,8 @@ namespace LastSignal.SwitchboardSystem
         [Header("Стиль аниме-обводки")]
         [SerializeField] private Material maskMaterialTemplate;
         [SerializeField] private Material outlineMaterialTemplate;
+        [SerializeField] private Shader maskShader;
+        [SerializeField] private Shader outlineShader;
         [SerializeField] private Color outlineColor = new Color(1f, 0.86f, 0.1f, 1f);
         [SerializeField, Range(0.0005f, 0.03f)] private float outlineWidth = 0.0045f;
 
@@ -133,7 +135,7 @@ namespace LastSignal.SwitchboardSystem
                 return maskMaterialTemplate;
             }
 
-            Shader shader = Shader.Find("LastSignal/AnimeOutlineMask");
+            Shader shader = maskShader != null ? maskShader : Shader.Find("LastSignal/AnimeOutlineMask");
             if (shader == null)
             {
                 return null;
@@ -150,7 +152,7 @@ namespace LastSignal.SwitchboardSystem
                 return outlineMaterialTemplate;
             }
 
-            Shader shader = Shader.Find("LastSignal/AnimeOutline");
+            Shader shader = outlineShader != null ? outlineShader : Shader.Find("LastSignal/AnimeOutline");
             if (shader == null)
             {
                 return null;
@@ -159,6 +161,38 @@ namespace LastSignal.SwitchboardSystem
             outlineMaterialTemplate = new Material(shader);
             return outlineMaterialTemplate;
         }
+
+#if UNITY_EDITOR
+        private void Reset()
+        {
+            AutoAssignEditorAssets();
+        }
+
+        private void OnValidate()
+        {
+            AutoAssignEditorAssets();
+        }
+
+        private void AutoAssignEditorAssets()
+        {
+            if (maskShader == null)
+            {
+                maskShader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/Scripts/Switchboard/Shaders/AnimeOutlineMask.shader");
+            }
+            if (outlineShader == null)
+            {
+                outlineShader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/Scripts/Switchboard/Shaders/AnimeOutline.shader");
+            }
+            if (maskMaterialTemplate == null)
+            {
+                maskMaterialTemplate = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Scripts/Switchboard/M_AnimeOutlineMask.mat");
+            }
+            if (outlineMaterialTemplate == null)
+            {
+                outlineMaterialTemplate = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Scripts/Switchboard/M_AnimeOutline.mat");
+            }
+        }
+#endif
 
         /// <summary>
         /// Создаёт (и кеширует) копию меша с усреднёнными нормалями в общих вершинах,

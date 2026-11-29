@@ -166,6 +166,25 @@ namespace LastSignal.StoryCore
                 _midPauseExplosionCoroutine = null;
             }
 
+            PrepareNightState(scheduleIndex);
+
+            if (showOpeningTitleCard && intermissionUI != null && !string.IsNullOrWhiteSpace(_currentSchedule.openingTypewriterText))
+            {
+                if (_currentSchedule.nightNumber == 1)
+                {
+                    roomAtmosphere?.PrepareLampUnlitForIntro();
+                }
+                _transitionCoroutine = StartCoroutine(BeginNightAfterOpeningCardRoutine(_currentSchedule));
+            }
+            else
+            {
+                roomAtmosphere?.SetTotalSilence(false);
+                ActivateNightGameplay();
+            }
+        }
+
+        private void PrepareNightState(int scheduleIndex)
+        {
             _endingTriggered = false;
             nightRunning = false;
             activeNightIndex = scheduleIndex;
@@ -225,20 +244,6 @@ namespace LastSignal.StoryCore
             }
 
             BuildCallQueuesForSchedule(_currentSchedule);
-
-            if (showOpeningTitleCard && intermissionUI != null && !string.IsNullOrWhiteSpace(_currentSchedule.openingTypewriterText))
-            {
-                if (_currentSchedule.nightNumber == 1)
-                {
-                    roomAtmosphere?.PrepareLampUnlitForIntro();
-                }
-                _transitionCoroutine = StartCoroutine(BeginNightAfterOpeningCardRoutine(_currentSchedule));
-            }
-            else
-            {
-                roomAtmosphere?.SetTotalSilence(false);
-                ActivateNightGameplay();
-            }
         }
 
         public void DebugJumpToNight1Call(int callIndex, bool startAtBerezaClimax = false)
@@ -771,40 +776,123 @@ namespace LastSignal.StoryCore
         {
             int nextIndex = activeNightIndex + 1;
             bool hasNextNight = nextIndex < nightSchedules.Count && nightSchedules[nextIndex] != null;
+            NightScheduleAsset nextSchedule = hasNextNight ? nightSchedules[nextIndex] : null;
 
-            if (intermissionUI != null && !string.IsNullOrWhiteSpace(finishedSchedule.closingTypewriterText))
+            BuildUnifiedNightTransitionTexts(finishedSchedule, nextSchedule, out string mainText, out string subtitleText);
+
+            bool preparedNextInDarkness = false;
+            Action prepareNextNightCallback = () =>
+            {
+                NotifyNightCompletedEvents(finishedSchedule);
+                if (hasNextNight)
+                {
+                    PrepareNightState(nextIndex);
+                    roomAtmosphere?.SetTotalSilence(false);
+                    preparedNextInDarkness = true;
+                }
+            };
+
+            if (intermissionUI != null && (!string.IsNullOrWhiteSpace(mainText) || !string.IsNullOrWhiteSpace(subtitleText)))
             {
                 bool done = false;
+                float subDelay = finishedSchedule != null ? finishedSchedule.closingSubtitleDelay : 2.0f;
+                float holdDur = finishedSchedule != null ? finishedSchedule.closingCardDuration : 4.5f;
+
                 intermissionUI.ShowNightClosingCard(
-                    finishedSchedule.closingTypewriterText,
-                    finishedSchedule.closingSubtitleText,
-                    finishedSchedule.closingSubtitleDelay,
-                    finishedSchedule.closingCardDuration,
+                    mainText,
+                    subtitleText,
+                    subDelay,
+                    holdDur,
                     fadeOutAtEnd: hasNextNight,
-                    onFinished: () => done = true);
+                    onFinished: () => done = true,
+                    onMidBlackScreen: prepareNextNightCallback);
+
                 while (!done)
                 {
                     yield return null;
                 }
             }
+            else
+            {
+                prepareNextNightCallback();
+            }
 
             _transitionCoroutine = null;
 
-            if (finishedSchedule != null && finishedSchedule.nightNumber == 1)
+            if (hasNextNight)
+            {
+                if (!preparedNextInDarkness)
+                {
+                    PrepareNightState(nextIndex);
+                    roomAtmosphere?.SetTotalSilence(false);
+                }
+
+                // Сцена уже перестроена в темноте и проявилась — запускаем геймплей новой ночи сразу, без второго затемнения!
+                ActivateNightGameplay();
+            }
+        }
+
+        private void NotifyNightCompletedEvents(NightScheduleAsset finishedSchedule)
+        {
+            if (finishedSchedule == null)
+            {
+                return;
+            }
+
+            if (finishedSchedule.nightNumber == 1)
             {
                 OnNight1Completed?.Invoke();
                 onNight1CompletedEvent?.Invoke();
             }
-            else if (finishedSchedule != null && finishedSchedule.nightNumber == 2)
+            else if (finishedSchedule.nightNumber == 2)
             {
                 flagsState?.SaveNightCheckpoint(3);
                 OnNight2Completed?.Invoke();
                 onNight2CompletedEvent?.Invoke();
             }
+        }
 
-            if (hasNextNight)
+        /// <summary>
+        /// Собирает единую карточку перехода между ночами без дублирования заголовков:
+        /// итог завершившейся смены (если он не повторяет заголовок новой ночи) + вводная новой ночи (название, время, пароль).
+        /// </summary>
+        private static void BuildUnifiedNightTransitionTexts(
+            NightScheduleAsset finished,
+            NightScheduleAsset next,
+            out string mainText,
+            out string subtitleText)
+        {
+            string closingMain = finished != null ? (finished.closingTypewriterText ?? string.Empty).Trim() : string.Empty;
+            string closingSub = finished != null ? (finished.closingSubtitleText ?? string.Empty).Trim() : string.Empty;
+            string nextOpening = next != null ? (next.openingTypewriterText ?? string.Empty).Trim() : string.Empty;
+            string nextTitle = next != null ? (next.nightTitle ?? string.Empty).Trim() : string.Empty;
+
+            if (next == null)
             {
-                StartNight(nextIndex);
+                mainText = closingMain;
+                subtitleText = closingSub;
+                return;
+            }
+
+            // Предпочитаем полную вводную следующей ночи (содержит название, время и пароль) вместо короткого подзаголовка.
+            string unifiedNextHeader = !string.IsNullOrWhiteSpace(nextOpening) ? nextOpening : closingSub;
+
+            bool closingDuplicatesNextTitle =
+                !string.IsNullOrWhiteSpace(closingMain) &&
+                ((!string.IsNullOrWhiteSpace(unifiedNextHeader) &&
+                  unifiedNextHeader.StartsWith(closingMain, StringComparison.OrdinalIgnoreCase)) ||
+                 (!string.IsNullOrWhiteSpace(nextTitle) &&
+                  string.Equals(closingMain, nextTitle, StringComparison.OrdinalIgnoreCase)));
+
+            if (string.IsNullOrWhiteSpace(closingMain) || closingDuplicatesNextTitle)
+            {
+                mainText = !string.IsNullOrWhiteSpace(unifiedNextHeader) ? unifiedNextHeader : closingMain;
+                subtitleText = string.Empty;
+            }
+            else
+            {
+                mainText = closingMain;
+                subtitleText = unifiedNextHeader;
             }
         }
 

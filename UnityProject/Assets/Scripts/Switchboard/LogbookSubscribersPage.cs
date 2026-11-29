@@ -72,6 +72,8 @@ namespace LastSignal.SwitchboardSystem
         private float _flashStrength;
         private bool _berezaCrossedOut;
         private bool _dirty;
+        private MeshFilter _leftPageMeshFilter;
+        private readonly RaycastHit[] _raycastHits = new RaycastHit[16];
 
         public string LastClickedSubscriberId { get; private set; }
         public Texture PageTexture => _pageRenderTexture;
@@ -86,6 +88,10 @@ namespace LastSignal.SwitchboardSystem
             {
                 leftPageRenderer = GetComponent<MeshRenderer>();
             }
+
+            _leftPageMeshFilter = leftPageRenderer != null
+                ? leftPageRenderer.GetComponent<MeshFilter>()
+                : GetComponent<MeshFilter>();
 
             if (interactionCamera == null)
             {
@@ -160,20 +166,47 @@ namespace LastSignal.SwitchboardSystem
 
         private void UpdateHoverAndClick()
         {
+            if (GameplayInputGate.IsBlocked)
+            {
+                if (_hoveredRowIndex != -1)
+                {
+                    _hoveredRowIndex = -1;
+                    _dirty = true;
+                }
+                return;
+            }
+
             Camera cam = interactionCamera != null ? interactionCamera : Camera.main;
             if (cam == null || !TryGetMousePosition(out Vector2 mousePos))
             {
                 return;
             }
 
+            Transform pageTransform = leftPageRenderer != null ? leftPageRenderer.transform : transform;
             int nextRow = -1;
             Ray ray = cam.ScreenPointToRay(mousePos);
-            if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, raycastMask, QueryTriggerInteraction.Collide))
+            int hitCount = Physics.RaycastNonAlloc(ray, _raycastHits, maxRayDistance, raycastMask, QueryTriggerInteraction.Ignore);
+            float bestDist = float.MaxValue;
+            int bestIdx = -1;
+
+            for (int i = 0; i < hitCount; i++)
             {
-                if (hit.transform == transform || hit.transform.IsChildOf(transform))
+                Transform hitTr = _raycastHits[i].transform;
+                if (hitTr == null) continue;
+                if (hitTr == pageTransform || hitTr.IsChildOf(pageTransform) || hitTr == transform || hitTr.IsChildOf(transform))
                 {
-                    nextRow = ResolveRowIndexFromUV(hit.textureCoord);
+                    if (_raycastHits[i].distance < bestDist)
+                    {
+                        bestDist = _raycastHits[i].distance;
+                        bestIdx = i;
+                    }
                 }
+            }
+
+            if (bestIdx >= 0)
+            {
+                Vector2 pageUV = ResolvePageUV(_raycastHits[bestIdx], pageTransform);
+                nextRow = ResolveRowIndexFromUV(pageUV);
             }
 
             if (nextRow != _hoveredRowIndex)
@@ -203,6 +236,37 @@ namespace LastSignal.SwitchboardSystem
                 OnSubscriberClicked?.Invoke(sub.id, sub.displayName);
                 onSubscriberClickedEvent?.Invoke(sub.id);
             }
+        }
+
+        private Vector2 ResolvePageUV(RaycastHit hit, Transform pageTransform)
+        {
+            if (_leftPageMeshFilter == null && pageTransform != null)
+            {
+                _leftPageMeshFilter = pageTransform.GetComponent<MeshFilter>();
+            }
+
+            Mesh mesh = _leftPageMeshFilter != null ? _leftPageMeshFilter.sharedMesh : null;
+            if (mesh != null && mesh.isReadable)
+            {
+                Vector2 texUV = hit.textureCoord;
+                if (texUV.sqrMagnitude > 1e-6f)
+                {
+                    return texUV;
+                }
+            }
+
+            // Надёжный расчёт UV из локальных координат меша: работает в Standalone-билде
+            // независимо от Mesh.isReadable, разрешения экрана, FOV и соотношения сторон.
+            if (pageTransform != null && mesh != null)
+            {
+                Bounds b = mesh.bounds;
+                Vector3 localPt = pageTransform.InverseTransformPoint(hit.point);
+                float u = Mathf.InverseLerp(b.min.y, b.max.y, localPt.y);
+                float v = Mathf.InverseLerp(b.min.x, b.max.x, localPt.x);
+                return new Vector2(u, v);
+            }
+
+            return hit.textureCoord;
         }
 
         private static int ResolveRowIndexFromUV(Vector2 uv)

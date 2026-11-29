@@ -86,6 +86,7 @@ namespace LastSignal.StoryCore
 
         private Font _bookFont;
         private AudioClip _proceduralFlipClip;
+        private readonly RaycastHit[] _raycastHits = new RaycastHit[16];
 
         public int CurrentSpreadIndex => currentSpreadIndex;
         public bool IsTurningPage => _turnCoroutine != null;
@@ -774,15 +775,38 @@ namespace LastSignal.StoryCore
             Camera cam = interactionCamera != null ? interactionCamera : Camera.main;
             if (cam == null) return false;
 
+            Transform pageTr = leftPageRenderer.transform;
             Ray ray = cam.ScreenPointToRay(mousePos);
-            if (Physics.Raycast(ray, out RaycastHit hit, 10f, ~0, QueryTriggerInteraction.Collide))
+            int hitCount = Physics.RaycastNonAlloc(ray, _raycastHits, 10f, ~0, QueryTriggerInteraction.Ignore);
+            float bestDist = float.MaxValue;
+            int bestIdx = -1;
+
+            for (int i = 0; i < hitCount; i++)
             {
-                if (hit.transform == leftPageRenderer.transform || hit.transform.IsChildOf(leftPageRenderer.transform))
+                Transform hitTr = _raycastHits[i].transform;
+                if (hitTr != null && (hitTr == pageTr || hitTr.IsChildOf(pageTr)) && _raycastHits[i].distance < bestDist)
                 {
-                    float py = (1f - hit.textureCoord.y) * TexHeight;
-                    // Нижняя половина левой страницы Разворота II (где приклеен запечатанный конверт)
-                    return py >= 660f && py <= 1120f;
+                    bestDist = _raycastHits[i].distance;
+                    bestIdx = i;
                 }
+            }
+
+            if (bestIdx >= 0)
+            {
+                RaycastHit hit = _raycastHits[bestIdx];
+                float vCoord = hit.textureCoord.y;
+                MeshFilter mf = leftPageRenderer.GetComponent<MeshFilter>();
+                Mesh mesh = mf != null ? mf.sharedMesh : null;
+                if ((mesh == null || !mesh.isReadable || hit.textureCoord.sqrMagnitude <= 1e-6f) && mesh != null)
+                {
+                    Bounds b = mesh.bounds;
+                    Vector3 localPt = pageTr.InverseTransformPoint(hit.point);
+                    vCoord = Mathf.InverseLerp(b.min.x, b.max.x, localPt.x);
+                }
+
+                float py = (1f - vCoord) * TexHeight;
+                // Нижняя половина левой страницы Разворота II (где приклеен запечатанный конверт)
+                return py >= 660f && py <= 1120f;
             }
 
             return false;
@@ -795,9 +819,14 @@ namespace LastSignal.StoryCore
             if (cam == null) return false;
 
             Ray ray = cam.ScreenPointToRay(mousePos);
-            if (Physics.Raycast(ray, out RaycastHit hit, 10f, ~0, QueryTriggerInteraction.Collide))
+            int hitCount = Physics.RaycastNonAlloc(ray, _raycastHits, 10f, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < hitCount; i++)
             {
-                return hit.transform == bookmarkTransform || hit.transform.IsChildOf(bookmarkTransform);
+                Transform hitTr = _raycastHits[i].transform;
+                if (hitTr != null && (hitTr == bookmarkTransform || hitTr.IsChildOf(bookmarkTransform)))
+                {
+                    return true;
+                }
             }
 
             return false;

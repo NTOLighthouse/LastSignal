@@ -56,6 +56,9 @@ namespace LastSignal.StoryCore
         [Header("Плавность проявления облака")]
         [SerializeField, Min(1f)] private float fadeSpeed = 12f;
 
+        [Header("Процедурные радио-бипы (если нет voiceClip)")]
+        [SerializeField] private RadioVoiceBlipSynth voiceBlipSynth;
+
         private readonly Dictionary<string, string> _currentLineKeywords = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<UnityEngine.UI.Button> _spawnedChoiceButtons = new List<UnityEngine.UI.Button>();
         private readonly List<TMP_Text> _spawnedChoiceLabels = new List<TMP_Text>();
@@ -73,13 +76,23 @@ namespace LastSignal.StoryCore
         private string _savedActionHintBeforePause = string.Empty;
         private bool _savedActionHintVisibleBeforePause;
         private Canvas _parentCanvas;
+        private AudioSource _uiSfxSource;
 
-        // UI сборки сообщения для «Грома» (Звонок 1.3)
+        // Состояние радио-бипов текущей реплики
+        private bool _currentLineHasVoiceClip;
+        private RadioVoiceBlipSynth.VoiceProfileId _currentVoiceProfile = RadioVoiceBlipSynth.VoiceProfileId.Default;
+        private int _blipCharCounter;
+        private int _blipNextStep = 2;
+
+        // UI сборки сообщения для «Грома» (Звонок 1.3 — бланк корректировки огня)
         private GameObject _fireMissionPanel;
-        private readonly List<(string code, UnityEngine.UI.Button btn, UnityEngine.UI.Image bg, TMP_Text label)> _squareButtons = new List<(string, UnityEngine.UI.Button, UnityEngine.UI.Image, TMP_Text)>();
-        private readonly List<(bool oneShell, UnityEngine.UI.Button btn, UnityEngine.UI.Image bg, TMP_Text label)> _ammoButtons = new List<(bool, UnityEngine.UI.Button, UnityEngine.UI.Image, TMP_Text)>();
+        private readonly List<(string code, UnityEngine.UI.Button btn, UnityEngine.UI.Image bg, UnityEngine.UI.Image border, TMP_Text label, FireMissionButtonHover hover)> _squareButtons = new List<(string, UnityEngine.UI.Button, UnityEngine.UI.Image, UnityEngine.UI.Image, TMP_Text, FireMissionButtonHover)>();
+        private readonly List<(bool oneShell, UnityEngine.UI.Button btn, UnityEngine.UI.Image bg, UnityEngine.UI.Image border, TMP_Text label, FireMissionButtonHover hover)> _ammoButtons = new List<(bool, UnityEngine.UI.Button, UnityEngine.UI.Image, UnityEngine.UI.Image, TMP_Text, FireMissionButtonHover)>();
         private UnityEngine.UI.Button _fireMissionSubmitBtn;
         private UnityEngine.UI.Image _fireMissionSubmitBg;
+        private UnityEngine.UI.Image _fireMissionSubmitBorder;
+        private TMP_Text _fireMissionSubmitLabel;
+        private FireMissionButtonHover _fireMissionSubmitHover;
         private string _selectedSquareCode;
         private bool? _selectedOneShell;
         private Action<string, bool> _onFireMissionSubmitted;
@@ -113,10 +126,30 @@ namespace LastSignal.StoryCore
         private void Awake()
         {
             _parentCanvas = GetComponentInParent<Canvas>();
+            EnsureVoiceBlipSynth();
+            EnsureUiSfxSource();
 
             if (choiceButtonTemplate != null)
             {
                 choiceButtonTemplate.gameObject.SetActive(false);
+            }
+
+            if (speakerNameText != null)
+            {
+                speakerNameText.raycastTarget = false;
+            }
+
+            if (actionHintText != null)
+            {
+                actionHintText.raycastTarget = false;
+            }
+
+            if (actionHintPanel != null)
+            {
+                foreach (var g in actionHintPanel.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+                {
+                    g.raycastTarget = false;
+                }
             }
 
             if (subtitleBodyText != null)
@@ -137,6 +170,8 @@ namespace LastSignal.StoryCore
             if (rootCanvasGroup != null)
             {
                 rootCanvasGroup.alpha = 0f;
+                rootCanvasGroup.blocksRaycasts = false;
+                rootCanvasGroup.interactable = false;
             }
         }
 
@@ -175,11 +210,19 @@ namespace LastSignal.StoryCore
             string rawSubtitleText,
             Func<string, bool> isKeywordRecorded,
             float targetRevealDuration = 0f,
-            bool isItalic = false)
+            bool isItalic = false,
+            bool hasVoiceClip = false,
+            string callId = null,
+            string nodeId = null,
+            string lineId = null)
         {
             _lastRawSubtitle = rawSubtitleText ?? string.Empty;
             _lastIsItalic = isItalic;
             _lastKeywordRecordedCheck = isKeywordRecorded;
+            _currentLineHasVoiceClip = hasVoiceClip;
+            _currentVoiceProfile = RadioVoiceBlipSynth.ResolveProfile(speakerName, callId, nodeId, lineId);
+            _blipCharCounter = 0;
+            _blipNextStep = 2;
             _targetAlpha = 1f;
 
             if (subtitlePanel != null)
@@ -540,6 +583,7 @@ namespace LastSignal.StoryCore
 
             if (subtitleBodyText != null && _bodyVisibleChars < _bodyTotalChars)
             {
+                int prevVisible = _bodyVisibleChars;
                 _bodyElapsedTime += dt;
                 if (_charCumulativeTimes != null && _charCumulativeTimes.Length >= _bodyTotalChars + 1)
                 {
@@ -555,6 +599,27 @@ namespace LastSignal.StoryCore
                 }
 
                 subtitleBodyText.maxVisibleCharacters = _bodyVisibleChars;
+
+                // Процедурные радио-бипы: СТРОГО ТОЛЬКО если у реплики нет озвучки (voiceClip == null).
+                if (!_currentLineHasVoiceClip && _bodyVisibleChars > prevVisible && voiceBlipSynth != null)
+                {
+                    TMP_CharacterInfo[] charInfos = subtitleBodyText.textInfo.characterInfo;
+                    int maxLen = charInfos != null ? charInfos.Length : 0;
+                    for (int i = prevVisible; i < _bodyVisibleChars; i++)
+                    {
+                        if (i < 0 || i >= maxLen) continue;
+                        char ch = charInfos[i].character;
+                        if (!char.IsLetterOrDigit(ch)) continue;
+
+                        _blipCharCounter++;
+                        if (_blipCharCounter >= _blipNextStep)
+                        {
+                            _blipCharCounter = 0;
+                            _blipNextStep = _blipNextStep == 2 ? 3 : 2;
+                            voiceBlipSynth.PlayBlip(_currentVoiceProfile, _radioClarity01, ch);
+                        }
+                    }
+                }
             }
 
             if (actionHintText != null && actionHintPanel != null && actionHintPanel.activeSelf && _hintRevealProgress < _hintTotalChars)
@@ -746,6 +811,64 @@ namespace LastSignal.StoryCore
             return new string(chars);
         }
 
+        private void EnsureVoiceBlipSynth()
+        {
+            if (voiceBlipSynth == null)
+            {
+                voiceBlipSynth = GetComponent<RadioVoiceBlipSynth>();
+            }
+            if (voiceBlipSynth == null)
+            {
+                voiceBlipSynth = FindFirstObjectByType<RadioVoiceBlipSynth>();
+            }
+            if (voiceBlipSynth == null)
+            {
+                voiceBlipSynth = gameObject.AddComponent<RadioVoiceBlipSynth>();
+            }
+        }
+
+        private void EnsureUiSfxSource()
+        {
+            if (_uiSfxSource != null)
+            {
+                return;
+            }
+
+            GameObject sfxObj = new GameObject("SubtitleUISfx");
+            sfxObj.transform.SetParent(transform, false);
+            _uiSfxSource = sfxObj.AddComponent<AudioSource>();
+            _uiSfxSource.playOnAwake = false;
+            _uiSfxSource.loop = false;
+            _uiSfxSource.spatialBlend = 0f;
+            _uiSfxSource.volume = 0.65f;
+        }
+
+        private void PlayRelayClick(float pitch = 1f, float volumeScale = 0.72f)
+        {
+            EnsureUiSfxSource();
+            if (_uiSfxSource == null) return;
+            AudioClip click = ProceduralRadioAudio.GetRelayClick();
+            if (click == null) return;
+            _uiSfxSource.pitch = pitch;
+            _uiSfxSource.PlayOneShot(click, volumeScale);
+        }
+
+        // Палитра «Тёплая тревога» для военного бланка корректировки огня
+        private static readonly Color FmBunkerBg       = new Color(0.082f, 0.071f, 0.059f, 0.92f); // #15120F @ 0.92
+        private static readonly Color FmAmberBorder    = new Color(0.898f, 0.604f, 0.220f, 0.95f); // #E59A38
+        private static readonly Color FmCrimsonAccent  = new Color(0.788f, 0.251f, 0.220f, 0.98f); // #C94038
+        private static readonly Color FmCrimsonStripBg = new Color(0.320f, 0.095f, 0.085f, 0.92f);
+        private static readonly Color FmBtnNormalBg    = new Color(0.125f, 0.106f, 0.088f, 0.96f);
+        private static readonly Color FmBtnHoverBg     = new Color(0.240f, 0.178f, 0.100f, 0.98f);
+        private static readonly Color FmBtnSelectedBg  = new Color(0.330f, 0.225f, 0.095f, 0.98f);
+        private static readonly Color FmBtnDimBorder   = new Color(0.420f, 0.310f, 0.170f, 0.65f);
+        private static readonly Color FmSubmitIdleBg   = new Color(0.145f, 0.118f, 0.105f, 0.72f);
+        private static readonly Color FmSubmitReadyBg  = new Color(0.560f, 0.165f, 0.145f, 0.98f);
+        private static readonly Color FmSubmitHoverBg  = new Color(0.740f, 0.225f, 0.195f, 1.00f);
+        private static readonly Color FmTextPrimary    = new Color(0.955f, 0.905f, 0.805f, 1.00f);
+        private static readonly Color FmTextMuted      = new Color(0.760f, 0.680f, 0.560f, 0.92f);
+        private static readonly Color FmTextDisabled   = new Color(0.550f, 0.490f, 0.430f, 0.65f);
+
         private void EnsureFireMissionPanelBuilt()
         {
             if (_fireMissionPanel != null)
@@ -755,67 +878,147 @@ namespace LastSignal.StoryCore
 
             TMP_FontAsset font = subtitleBodyText != null ? subtitleBodyText.font : TMP_Settings.defaultFontAsset;
 
-            _fireMissionPanel = new GameObject("FireMissionAssemblyPanel", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.VerticalLayoutGroup), typeof(UnityEngine.UI.LayoutElement));
+            // Внешняя тонкая янтарная рамка (#E59A38) вокруг полупрозрачной подложки бункера (#15120F)
+            _fireMissionPanel = new GameObject(
+                "FireMissionAssemblyPanel",
+                typeof(RectTransform),
+                typeof(UnityEngine.UI.Image),
+                typeof(UnityEngine.UI.VerticalLayoutGroup),
+                typeof(UnityEngine.UI.LayoutElement));
             _fireMissionPanel.transform.SetParent(transform, false);
             _fireMissionPanel.transform.SetAsFirstSibling();
 
-            var panelBg = _fireMissionPanel.GetComponent<UnityEngine.UI.Image>();
-            panelBg.color = new Color(0.06f, 0.055f, 0.05f, 0.86f);
+            var outerBorderImg = _fireMissionPanel.GetComponent<UnityEngine.UI.Image>();
+            outerBorderImg.sprite = null;
+            outerBorderImg.color = FmAmberBorder;
+            outerBorderImg.raycastTarget = true;
+
+            var outerVlg = _fireMissionPanel.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            outerVlg.padding = new RectOffset(2, 2, 2, 2);
+            outerVlg.spacing = 0f;
+            outerVlg.childAlignment = TextAnchor.MiddleCenter;
+            outerVlg.childControlWidth = true;
+            outerVlg.childControlHeight = true;
+            outerVlg.childForceExpandWidth = true;
+            outerVlg.childForceExpandHeight = true;
+
+            var le = _fireMissionPanel.GetComponent<UnityEngine.UI.LayoutElement>();
+            le.preferredWidth = 780f;
+
+            // Внутренняя подложка бункера (#15120F, альфа 0.92)
+            GameObject innerGo = new GameObject(
+                "BunkerBody",
+                typeof(RectTransform),
+                typeof(UnityEngine.UI.Image),
+                typeof(UnityEngine.UI.VerticalLayoutGroup));
+            innerGo.transform.SetParent(_fireMissionPanel.transform, false);
+
+            var panelBg = innerGo.GetComponent<UnityEngine.UI.Image>();
+            panelBg.sprite = null;
+            panelBg.color = FmBunkerBg;
             panelBg.raycastTarget = true;
 
-            var vlg = _fireMissionPanel.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(20, 20, 14, 14);
-            vlg.spacing = 10f;
+            var vlg = innerGo.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(22, 22, 16, 18);
+            vlg.spacing = 12f;
             vlg.childAlignment = TextAnchor.MiddleCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            var le = _fireMissionPanel.GetComponent<UnityEngine.UI.LayoutElement>();
-            le.preferredWidth = 760f;
+            // Красная полоса заголовка (#C94038) — «КОРРЕКТИРОВКА ОГНЯ / ВЫБОР КВАДРАТА»
+            CreateFireMissionHeaderBanner(innerGo.transform, font);
 
-            CreateAssemblyHeader(_fireMissionPanel.transform, "ПЕРЕДАЧА КООРДИНАТ «ГРОМУ»", font);
+            // Тонкий янтарный разделитель
+            CreateHairlineDivider(innerGo.transform, new Color(FmAmberBorder.r, FmAmberBorder.g, FmAmberBorder.b, 0.35f));
 
-            Transform sqRow = CreateAssemblyRow(_fireMissionPanel.transform, "КВАДРАТ:", font);
+            // Строка выбора квадрата
+            Transform sqRow = CreateAssemblyRow(innerGo.transform, "КВАДРАТ", font);
             string[] squares = { "16-Б", "16-В", "15-Б" };
             _squareButtons.Clear();
             for (int i = 0; i < squares.Length; i++)
             {
                 string sq = squares[i];
-                CreateOptionButton(sqRow, sq, font, out UnityEngine.UI.Button btn, out UnityEngine.UI.Image bg, out TMP_Text lbl);
+                CreateOptionButton(
+                    sqRow,
+                    sq,
+                    font,
+                    out UnityEngine.UI.Button btn,
+                    out UnityEngine.UI.Image bg,
+                    out UnityEngine.UI.Image border,
+                    out TMP_Text lbl,
+                    out FireMissionButtonHover hover,
+                    minHeight: 42f);
                 btn.onClick.AddListener(() =>
                 {
                     _selectedSquareCode = sq;
+                    PlayRelayClick(1.06f, 0.72f);
                     RefreshFireMissionVisuals();
                 });
-                _squareButtons.Add((sq, btn, bg, lbl));
+                _squareButtons.Add((sq, btn, bg, border, lbl, hover));
             }
 
-            Transform ammoRow = CreateAssemblyRow(_fireMissionPanel.transform, "РАСХОД:", font);
+            // Строка выбора расхода снарядов
+            Transform ammoRow = CreateAssemblyRow(innerGo.transform, "РАСХОД", font);
             _ammoButtons.Clear();
-            CreateOptionButton(ammoRow, "Один снаряд", font, out UnityEngine.UI.Button btnOne, out UnityEngine.UI.Image bgOne, out TMP_Text lblOne);
+            CreateOptionButton(
+                ammoRow,
+                "ОДИН СНАРЯД",
+                font,
+                out UnityEngine.UI.Button btnOne,
+                out UnityEngine.UI.Image bgOne,
+                out UnityEngine.UI.Image borderOne,
+                out TMP_Text lblOne,
+                out FireMissionButtonHover hoverOne,
+                minHeight: 42f);
             btnOne.onClick.AddListener(() =>
             {
                 _selectedOneShell = true;
+                PlayRelayClick(0.98f, 0.72f);
                 RefreshFireMissionVisuals();
             });
-            _ammoButtons.Add((true, btnOne, bgOne, lblOne));
+            _ammoButtons.Add((true, btnOne, bgOne, borderOne, lblOne, hoverOne));
 
-            CreateOptionButton(ammoRow, "Три снаряда", font, out UnityEngine.UI.Button btnThree, out UnityEngine.UI.Image bgThree, out TMP_Text lblThree);
+            CreateOptionButton(
+                ammoRow,
+                "ТРИ СНАРЯДА",
+                font,
+                out UnityEngine.UI.Button btnThree,
+                out UnityEngine.UI.Image bgThree,
+                out UnityEngine.UI.Image borderThree,
+                out TMP_Text lblThree,
+                out FireMissionButtonHover hoverThree,
+                minHeight: 42f);
             btnThree.onClick.AddListener(() =>
             {
                 _selectedOneShell = false;
+                PlayRelayClick(0.92f, 0.72f);
                 RefreshFireMissionVisuals();
             });
-            _ammoButtons.Add((false, btnThree, bgThree, lblThree));
+            _ammoButtons.Add((false, btnThree, bgThree, borderThree, lblThree, hoverThree));
 
-            CreateOptionButton(_fireMissionPanel.transform, "Передать Грому", font, out _fireMissionSubmitBtn, out _fireMissionSubmitBg, out TMP_Text submitLbl, minHeight: 42f);
-            submitLbl.fontStyle = FontStyles.Bold;
+            // Тонкий разделитель перед кнопкой подтверждения
+            CreateHairlineDivider(innerGo.transform, new Color(FmCrimsonAccent.r, FmCrimsonAccent.g, FmCrimsonAccent.b, 0.40f));
+
+            // Кнопка подтверждения с красным акцентом (#C94038)
+            CreateOptionButton(
+                innerGo.transform,
+                "ПЕРЕДАТЬ КООРДИНАТЫ «ГРОМУ»",
+                font,
+                out _fireMissionSubmitBtn,
+                out _fireMissionSubmitBg,
+                out _fireMissionSubmitBorder,
+                out _fireMissionSubmitLabel,
+                out _fireMissionSubmitHover,
+                minHeight: 46f);
+            _fireMissionSubmitLabel.fontStyle = FontStyles.Bold;
+            _fireMissionSubmitLabel.characterSpacing = 3.2f;
             _fireMissionSubmitBtn.onClick.AddListener(() =>
             {
                 if (!string.IsNullOrEmpty(_selectedSquareCode) && _selectedOneShell.HasValue)
                 {
+                    PlayRelayClick(0.84f, 0.88f);
                     string sq = _selectedSquareCode;
                     bool one = _selectedOneShell.Value;
                     Action<string, bool> cb = _onFireMissionSubmitted;
@@ -829,20 +1032,30 @@ namespace LastSignal.StoryCore
 
         private void RefreshFireMissionVisuals()
         {
-            Color normalBg = new Color(0.16f, 0.14f, 0.12f, 0.92f);
-            Color selectedBg = new Color(0.42f, 0.31f, 0.14f, 0.98f);
-
             for (int i = 0; i < _squareButtons.Count; i++)
             {
                 var item = _squareButtons[i];
-                item.bg.color = item.code == _selectedSquareCode ? selectedBg : normalBg;
+                bool selected = item.code == _selectedSquareCode;
+                item.hover.SetPalette(
+                    normalBg: selected ? FmBtnSelectedBg : FmBtnNormalBg,
+                    hoverBg: selected ? FmBtnSelectedBg : FmBtnHoverBg,
+                    normalBorder: selected ? FmAmberBorder : FmBtnDimBorder,
+                    hoverBorder: FmAmberBorder,
+                    interactive: true);
+                item.label.color = selected ? new Color(1f, 0.93f, 0.74f, 1f) : FmTextPrimary;
             }
 
             for (int i = 0; i < _ammoButtons.Count; i++)
             {
                 var item = _ammoButtons[i];
                 bool selected = _selectedOneShell.HasValue && _selectedOneShell.Value == item.oneShell;
-                item.bg.color = selected ? selectedBg : normalBg;
+                item.hover.SetPalette(
+                    normalBg: selected ? FmBtnSelectedBg : FmBtnNormalBg,
+                    hoverBg: selected ? FmBtnSelectedBg : FmBtnHoverBg,
+                    normalBorder: selected ? FmAmberBorder : FmBtnDimBorder,
+                    hoverBorder: FmAmberBorder,
+                    interactive: true);
+                item.label.color = selected ? new Color(1f, 0.93f, 0.74f, 1f) : FmTextPrimary;
             }
 
             bool ready = !string.IsNullOrEmpty(_selectedSquareCode) && _selectedOneShell.HasValue;
@@ -850,25 +1063,102 @@ namespace LastSignal.StoryCore
             {
                 _fireMissionSubmitBtn.interactable = ready;
             }
-            if (_fireMissionSubmitBg != null)
+            if (_fireMissionSubmitHover != null)
             {
-                _fireMissionSubmitBg.color = ready
-                    ? new Color(0.55f, 0.39f, 0.16f, 0.98f)
-                    : new Color(0.14f, 0.13f, 0.12f, 0.65f);
+                _fireMissionSubmitHover.SetPalette(
+                    normalBg: ready ? FmSubmitReadyBg : FmSubmitIdleBg,
+                    hoverBg: ready ? FmSubmitHoverBg : FmSubmitIdleBg,
+                    normalBorder: ready ? FmCrimsonAccent : new Color(FmCrimsonAccent.r, FmCrimsonAccent.g, FmCrimsonAccent.b, 0.30f),
+                    hoverBorder: ready ? new Color(1f, 0.42f, 0.36f, 1f) : new Color(FmCrimsonAccent.r, FmCrimsonAccent.g, FmCrimsonAccent.b, 0.30f),
+                    interactive: ready);
+            }
+            if (_fireMissionSubmitLabel != null)
+            {
+                _fireMissionSubmitLabel.color = ready ? Color.white : FmTextDisabled;
             }
         }
 
-        private static void CreateAssemblyHeader(Transform parent, string title, TMP_FontAsset font)
+        private static void CreateFireMissionHeaderBanner(Transform parent, TMP_FontAsset font)
         {
-            GameObject go = new GameObject("Header", typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(parent, false);
-            var tmp = go.GetComponent<TextMeshProUGUI>();
+            GameObject strip = new GameObject(
+                "HeaderStrip",
+                typeof(RectTransform),
+                typeof(UnityEngine.UI.Image),
+                typeof(UnityEngine.UI.HorizontalLayoutGroup),
+                typeof(UnityEngine.UI.LayoutElement));
+            strip.transform.SetParent(parent, false);
+
+            var stripImg = strip.GetComponent<UnityEngine.UI.Image>();
+            stripImg.sprite = null;
+            stripImg.color = FmCrimsonStripBg;
+            stripImg.raycastTarget = false;
+
+            var stripLe = strip.GetComponent<UnityEngine.UI.LayoutElement>();
+            stripLe.minHeight = 38f;
+            stripLe.preferredHeight = 38f;
+
+            var hlg = strip.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(0, 14, 0, 0);
+            hlg.spacing = 12f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            // Красная сигнальная полоса слева (#C94038)
+            GameObject bar = new GameObject("RedAccentBar", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.LayoutElement));
+            bar.transform.SetParent(strip.transform, false);
+            var barImg = bar.GetComponent<UnityEngine.UI.Image>();
+            barImg.sprite = null;
+            barImg.color = FmCrimsonAccent;
+            barImg.raycastTarget = false;
+            var barLe = bar.GetComponent<UnityEngine.UI.LayoutElement>();
+            barLe.minWidth = 6f;
+            barLe.preferredWidth = 6f;
+
+            // Заголовок бланка
+            GameObject titleGo = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(UnityEngine.UI.LayoutElement));
+            titleGo.transform.SetParent(strip.transform, false);
+            var tmp = titleGo.GetComponent<TextMeshProUGUI>();
             tmp.font = font;
-            tmp.text = title;
-            tmp.fontSize = 18f;
+            tmp.text = "КОРРЕКТИРОВКА ОГНЯ  /  ВЫБОР КВАДРАТА";
+            tmp.fontSize = 17f;
             tmp.fontStyle = FontStyles.Bold;
-            tmp.color = new Color(0.95f, 0.78f, 0.44f, 1f);
-            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.characterSpacing = 3.0f;
+            tmp.color = new Color(0.98f, 0.88f, 0.78f, 1f);
+            tmp.alignment = TextAlignmentOptions.MidlineLeft;
+            tmp.raycastTarget = false;
+            var titleLe = titleGo.GetComponent<UnityEngine.UI.LayoutElement>();
+            titleLe.flexibleWidth = 1f;
+
+            // Метка адресата справа
+            GameObject tagGo = new GameObject("CallsignTag", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(UnityEngine.UI.LayoutElement));
+            tagGo.transform.SetParent(strip.transform, false);
+            var tagTmp = tagGo.GetComponent<TextMeshProUGUI>();
+            tagTmp.font = font;
+            tagTmp.text = "ПОЗЫВНОЙ: ГРОМ";
+            tagTmp.fontSize = 13f;
+            tagTmp.fontStyle = FontStyles.Bold;
+            tagTmp.characterSpacing = 2.0f;
+            tagTmp.color = FmAmberBorder;
+            tagTmp.alignment = TextAlignmentOptions.MidlineRight;
+            tagTmp.raycastTarget = false;
+            var tagLe = tagGo.GetComponent<UnityEngine.UI.LayoutElement>();
+            tagLe.minWidth = 150f;
+        }
+
+        private static void CreateHairlineDivider(Transform parent, Color color)
+        {
+            GameObject line = new GameObject("Divider", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.LayoutElement));
+            line.transform.SetParent(parent, false);
+            var img = line.GetComponent<UnityEngine.UI.Image>();
+            img.sprite = null;
+            img.color = color;
+            img.raycastTarget = false;
+            var le = line.GetComponent<UnityEngine.UI.LayoutElement>();
+            le.minHeight = 1f;
+            le.preferredHeight = 1f;
         }
 
         private static Transform CreateAssemblyRow(Transform parent, string rowTitle, TMP_FontAsset font)
@@ -888,12 +1178,15 @@ namespace LastSignal.StoryCore
             var tmp = lblGo.GetComponent<TextMeshProUGUI>();
             tmp.font = font;
             tmp.text = rowTitle;
-            tmp.fontSize = 18f;
-            tmp.color = new Color(0.84f, 0.78f, 0.68f, 1f);
+            tmp.fontSize = 15f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.characterSpacing = 2.5f;
+            tmp.color = FmTextMuted;
             tmp.alignment = TextAlignmentOptions.MidlineLeft;
+            tmp.raycastTarget = false;
             var le = lblGo.GetComponent<UnityEngine.UI.LayoutElement>();
-            le.minWidth = 115f;
-            le.preferredWidth = 115f;
+            le.minWidth = 110f;
+            le.preferredWidth = 110f;
             le.flexibleWidth = 0f;
 
             return row.transform;
@@ -905,39 +1198,123 @@ namespace LastSignal.StoryCore
             TMP_FontAsset font,
             out UnityEngine.UI.Button button,
             out UnityEngine.UI.Image background,
+            out UnityEngine.UI.Image border,
             out TMP_Text label,
-            float minHeight = 36f)
+            out FireMissionButtonHover hover,
+            float minHeight = 40f)
         {
-            GameObject go = new GameObject($"Btn_{text}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button), typeof(UnityEngine.UI.LayoutElement));
+            // Внешняя рамка кнопки (никаких дефолтных белых спрайтов Unity!)
+            GameObject go = new GameObject(
+                $"Btn_{text}",
+                typeof(RectTransform),
+                typeof(UnityEngine.UI.Image),
+                typeof(UnityEngine.UI.Button),
+                typeof(UnityEngine.UI.LayoutElement),
+                typeof(FireMissionButtonHover));
             go.transform.SetParent(parent, false);
 
-            background = go.GetComponent<UnityEngine.UI.Image>();
-            background.color = new Color(0.16f, 0.14f, 0.12f, 0.92f);
-
-            button = go.GetComponent<UnityEngine.UI.Button>();
-            button.targetGraphic = background;
+            border = go.GetComponent<UnityEngine.UI.Image>();
+            border.sprite = null;
+            border.color = FmBtnDimBorder;
 
             var le = go.GetComponent<UnityEngine.UI.LayoutElement>();
             le.minHeight = minHeight;
             le.preferredHeight = minHeight;
             le.flexibleWidth = 1f;
 
+            // Внутреннее поле кнопки (отступ 1.5px под рамку)
+            GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            fillGo.transform.SetParent(go.transform, false);
+            var fillRt = fillGo.GetComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.offsetMin = new Vector2(1.5f, 1.5f);
+            fillRt.offsetMax = new Vector2(-1.5f, -1.5f);
+
+            background = fillGo.GetComponent<UnityEngine.UI.Image>();
+            background.sprite = null;
+            background.color = FmBtnNormalBg;
+            background.raycastTarget = false;
+
+            button = go.GetComponent<UnityEngine.UI.Button>();
+            button.transition = UnityEngine.UI.Selectable.Transition.None;
+            button.targetGraphic = border;
+
             GameObject lblGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-            lblGo.transform.SetParent(go.transform, false);
+            lblGo.transform.SetParent(fillGo.transform, false);
             var lblRt = lblGo.GetComponent<RectTransform>();
             lblRt.anchorMin = Vector2.zero;
             lblRt.anchorMax = Vector2.one;
-            lblRt.offsetMin = new Vector2(8f, 4f);
-            lblRt.offsetMax = new Vector2(-8f, -4f);
+            lblRt.offsetMin = new Vector2(10f, 4f);
+            lblRt.offsetMax = new Vector2(-10f, -4f);
 
             var tmp = lblGo.GetComponent<TextMeshProUGUI>();
             tmp.font = font;
             tmp.text = text;
-            tmp.fontSize = 18f;
-            tmp.color = new Color(0.96f, 0.91f, 0.80f, 1f);
+            tmp.fontSize = 16f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.characterSpacing = 1.6f;
+            tmp.color = FmTextPrimary;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.raycastTarget = false;
             label = tmp;
+
+            hover = go.GetComponent<FireMissionButtonHover>();
+            hover.Bind(background, border);
+        }
+
+        private sealed class FireMissionButtonHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            private UnityEngine.UI.Image _bg;
+            private UnityEngine.UI.Image _border;
+            private Color _normalBg;
+            private Color _hoverBg;
+            private Color _normalBorder;
+            private Color _hoverBorder;
+            private bool _interactive = true;
+            private bool _hovered;
+
+            public void Bind(UnityEngine.UI.Image bg, UnityEngine.UI.Image border)
+            {
+                _bg = bg;
+                _border = border;
+            }
+
+            public void SetPalette(Color normalBg, Color hoverBg, Color normalBorder, Color hoverBorder, bool interactive)
+            {
+                _normalBg = normalBg;
+                _hoverBg = hoverBg;
+                _normalBorder = normalBorder;
+                _hoverBorder = hoverBorder;
+                _interactive = interactive;
+                if (!interactive) _hovered = false;
+                Apply();
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                if (!_interactive) return;
+                _hovered = true;
+                Apply();
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                _hovered = false;
+                Apply();
+            }
+
+            private void OnDisable()
+            {
+                _hovered = false;
+                Apply();
+            }
+
+            private void Apply()
+            {
+                if (_bg != null) _bg.color = (_hovered && _interactive) ? _hoverBg : _normalBg;
+                if (_border != null) _border.color = (_hovered && _interactive) ? _hoverBorder : _normalBorder;
+            }
         }
     }
 }

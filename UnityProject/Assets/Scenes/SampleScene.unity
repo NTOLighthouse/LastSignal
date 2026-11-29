@@ -12595,8 +12595,8 @@ MonoBehaviour:
   leftFingers: {fileID: 2136799999}
   rightFingers: {fileID: 1626980432}
   torsoRoot: {fileID: 1375837638}
-  maxLeanDist: 0.48
-  maxStandUpLiftY: 0.14
+  maxLeanDist: 0.12
+  maxStandUpLiftY: 0.05
   maxLeanForwardAngle: 8
   leanSmoothTime: 0.26
   leanSpeed: 6.5
@@ -14291,6 +14291,7 @@ GameObject:
   - component: {fileID: 1827840795}
   - component: {fileID: 1827840794}
   - component: {fileID: 1827840793}
+  - component: {fileID: 1827840797}
   m_Layer: 5
   m_Name: SubtitleRoot
   m_TagString: Untagged
@@ -14346,6 +14347,7 @@ MonoBehaviour:
   keywordHighlightHex: '#F5C257'
   keywordRecordedHex: '#9CD49A'
   fadeSpeed: 12
+  voiceBlipSynth: {fileID: 1827840797}
 --- !u!114 &1827840794
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14398,6 +14400,20 @@ CanvasGroup:
   m_Interactable: 0
   m_BlocksRaycasts: 0
   m_IgnoreParentGroups: 0
+--- !u!114 &1827840797
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1827840791}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: abfb01c1681c67f448fab8cf18280b11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LastSignal.StoryCore.RadioVoiceBlipSynth
+  masterVolume: 0.34
+  minIntervalSeconds: 0.048
 --- !u!4 &1848880221 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7841379908074032029, guid: 768caac1ecbf1bb43afe5a021feaf3da, type: 3}
@@ -22606,6 +22622,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!4 &4439167397836890249
@@ -23025,6 +23043,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!33 &4662917188554619416
@@ -23933,6 +23953,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!4 &5132151837626776636
@@ -24729,6 +24751,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!4 &5630464010971109216
@@ -25070,6 +25094,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!33 &5851296627695930272
@@ -26840,6 +26866,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!33 &6816064374806034469
@@ -28361,6 +28389,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!23 &7561123996389219826
@@ -29167,6 +29197,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!33 &7928422009452461388
@@ -29580,6 +29612,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!33 &8189951015652951985
@@ -30035,6 +30069,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!33 &8450427192835239260
@@ -30388,6 +30424,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!23 &8636626670527931584
@@ -30604,6 +30642,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
   maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
   outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
   outlineColor: {r: 1, g: 0.86, b: 0.1, a: 1}
   outlineWidth: 0.0045
 --- !u!1 &8662300946926462234

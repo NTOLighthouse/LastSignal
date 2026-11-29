@@ -509,7 +509,11 @@ namespace LastSignal.StoryCore
                         current.subtitleText,
                         id => flagsState != null && flagsState.HasKeyword(id),
                         targetRevealDuration: revealDuration,
-                        isItalic: current.isItalic);
+                        isItalic: current.isItalic,
+                        hasVoiceClip: resolvedClip != null && resolvedClip.length > 0.05f,
+                        callId: call != null ? call.callId : null,
+                        nodeId: current.nodeId,
+                        lineId: current.lineId);
                 }
 
                 // 2. Проигрываем озвучку (или ждём скорость чтения с поддержкой кликов).
@@ -802,7 +806,17 @@ namespace LastSignal.StoryCore
 
             if (subtitleUI != null)
             {
-                subtitleUI.ShowLine(speaker, color, text, id => flagsState != null && flagsState.HasKeyword(id), targetRevealDuration: revealDur, isItalic: isItalic);
+                subtitleUI.ShowLine(
+                    speaker,
+                    color,
+                    text,
+                    id => flagsState != null && flagsState.HasKeyword(id),
+                    targetRevealDuration: revealDur,
+                    isItalic: isItalic,
+                    hasVoiceClip: clip != null && clip.length > 0.05f,
+                    callId: activeCall != null ? activeCall.callId : null,
+                    nodeId: activeNodeId,
+                    lineId: lineId);
             }
 
             if (clip != null && clip.length > 0.05f && voiceAudioSource != null)
@@ -1274,7 +1288,16 @@ namespace LastSignal.StoryCore
             if (subtitleUI != null)
             {
                 float cutDur = (deminClip != null && deminClip.length > 0.05f) ? Mathf.Max(0.25f, deminClip.length * 0.94f) : 1.35f;
-                subtitleUI.ShowLine("ДЁМИН («Берёза»)", DeminColor, "…Маяк! Маяк, по нам…", null, targetRevealDuration: cutDur);
+                subtitleUI.ShowLine(
+                    "ДЁМИН («Берёза»)",
+                    DeminColor,
+                    "…Маяк! Маяк, по нам…",
+                    null,
+                    targetRevealDuration: cutDur,
+                    hasVoiceClip: deminClip != null && deminClip.length > 0.05f,
+                    callId: activeCall != null ? activeCall.callId : null,
+                    nodeId: activeNodeId,
+                    lineId: climax.deminCutOffLineId);
             }
 
             if (deminClip != null && deminClip.length > 0.05f)
@@ -1343,7 +1366,16 @@ namespace LastSignal.StoryCore
                 float dur = (velskyClip != null && velskyClip.length > 0.05f)
                     ? Mathf.Max(0.25f, velskyClip.length * 0.94f)
                     : ComputeFallbackLineDuration(node);
-                subtitleUI.ShowLine(node.speakerName, node.speakerColor, node.subtitleText, null, targetRevealDuration: dur);
+                subtitleUI.ShowLine(
+                    node.speakerName,
+                    node.speakerColor,
+                    node.subtitleText,
+                    null,
+                    targetRevealDuration: dur,
+                    hasVoiceClip: velskyClip != null && velskyClip.length > 0.05f,
+                    callId: activeCall != null ? activeCall.callId : null,
+                    nodeId: node.nodeId,
+                    lineId: node.lineId);
             }
 
             if (velskyClip != null && velskyClip.length > 0.05f)
