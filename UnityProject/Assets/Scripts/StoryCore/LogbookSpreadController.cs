@@ -110,6 +110,16 @@ namespace LastSignal.StoryCore
             BuildSpread2Canvases();
             BuildTurningLeafMesh();
             EnsureAudioSource();
+
+            // Убираем «странный триггер» перелистывания в центре книги: его коллайдеры больше не нужны
+            // и не должны перехватывать клики по строкам позывных.
+            if (bookmarkTransform != null)
+            {
+                foreach (Collider c in bookmarkTransform.GetComponentsInChildren<Collider>(true))
+                {
+                    c.enabled = false;
+                }
+            }
         }
 
         private void Start()
@@ -134,6 +144,7 @@ namespace LastSignal.StoryCore
 
         private void OnDisable()
         {
+            if (_hintCanvasGo != null) _hintCanvasGo.SetActive(false);
             if (flagsState != null)
             {
                 flagsState.OnKeywordRecorded -= HandleKeywordRecorded;
@@ -149,6 +160,7 @@ namespace LastSignal.StoryCore
         private void OnDestroy()
         {
             if (_offscreenRig != null) Destroy(_offscreenRig);
+            if (_hintCanvasGo != null) Destroy(_hintCanvasGo);
             if (_turningLeafGo != null) Destroy(_turningLeafGo);
             if (_turningLeafMesh != null) Destroy(_turningLeafMesh);
             if (_leafFrontMat != null) Destroy(_leafFrontMat);
@@ -160,25 +172,29 @@ namespace LastSignal.StoryCore
 
         private void Update()
         {
-            if (GameplayInputGate.IsBlocked ||
-                bookInspectController == null ||
-                !bookInspectController.IsInspecting ||
-                IsTurningPage ||
-                IsPageTurnPending)
+            bool bookOpen = !GameplayInputGate.IsBlocked &&
+                            bookInspectController != null &&
+                            bookInspectController.IsInspecting;
+
+            UpdateWheelHint(bookOpen && !IsTurningPage && !IsPageTurnPending);
+
+            if (!bookOpen || IsTurningPage || IsPageTurnPending)
             {
                 return;
             }
 
-            if (WasFlipNextPressed())
+            // Перелистывание строго колесом мыши (cooldown 0.2 с — один щелчок = одна страница).
+            float scrollY = ReadScrollY();
+            if (Mathf.Abs(scrollY) > 0.01f && Time.unscaledTime >= _nextWheelFlipTime && !IsRadioKnobBusy())
             {
-                SetSpread(currentSpreadIndex == 0 ? 1 : 0, playSound: true);
-                return;
-            }
-
-            if (WasFlipPrevPressed())
-            {
-                SetSpread(currentSpreadIndex == 1 ? 0 : 1, playSound: true);
-                return;
+                int target = scrollY < 0f ? 1 : 0; // вниз → следующая, вверх → предыдущая
+                _nextWheelFlipTime = Time.unscaledTime + WheelFlipCooldown;
+                if (target != currentSpreadIndex)
+                {
+                    SetSpread(target, playSound: true);
+                    CompleteWheelHint();
+                    return;
+                }
             }
 
             if (WasLeftMousePressed(out Vector2 mousePos) &&
@@ -196,11 +212,127 @@ namespace LastSignal.StoryCore
                     return;
                 }
 
-                if (IsClickOnBookmark(mousePos))
-                {
-                    SetSpread(currentSpreadIndex == 0 ? 1 : 0, playSound: true);
-                }
             }
+        }
+
+        // ---------- Перелистывание колесом мыши + подсказка ----------
+        private const float WheelFlipCooldown = 0.2f;
+        private float _nextWheelFlipTime;
+        private bool _wheelHintDone;
+        private bool _wheelHintBuilt;
+        private GameObject _hintCanvasGo;
+        private CanvasGroup _hintGroup;
+        private RadioTunerController _radioTuner;
+
+        public void ResetRunState()
+        {
+            if (_turnCoroutine != null)
+            {
+                StopCoroutine(_turnCoroutine);
+                _turnCoroutine = null;
+            }
+
+            IsPageTurnPending = false;
+            _turningTargetSpread = -1;
+            _pendingAfterTurnCallback = null;
+            currentSpreadIndex = 0;
+            if (_turningLeafGo != null) _turningLeafGo.SetActive(false);
+
+            _nextWheelFlipTime = 0f;
+            _wheelHintDone = false;
+            _wheelHintBuilt = false;
+            if (_hintCanvasGo != null)
+            {
+                Destroy(_hintCanvasGo);
+                _hintCanvasGo = null;
+                _hintGroup = null;
+            }
+
+            notesPage?.ClearNotes();
+            subscribersPage?.SetBerezaCrossedOut(false);
+            RefreshSpread2();
+            ApplySpreadTexturesImmediate(0);
+        }
+
+        private void BuildWheelHint()
+        {
+            _wheelHintBuilt = true;
+            if (_wheelHintDone) return;
+
+            _hintCanvasGo = new GameObject("Logbook_WheelHint_Canvas");
+            Canvas canvas = _hintCanvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 40;
+            _hintGroup = _hintCanvasGo.AddComponent<CanvasGroup>();
+            _hintGroup.interactable = false;
+            _hintGroup.blocksRaycasts = false;
+            _hintGroup.alpha = 0f;
+
+            var go = new GameObject("Hint", typeof(RectTransform));
+            go.transform.SetParent(_hintCanvasGo.transform, false);
+            Text txt = go.AddComponent<Text>();
+            txt.raycastTarget = false;
+            txt.font = _bookFont != null ? _bookFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.fontSize = 22;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = new Color(0.91f, 0.871f, 0.784f, 0.78f);
+            txt.text = "Колесо мыши — листать страницы";
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 36f);
+            rt.sizeDelta = new Vector2(640f, 40f);
+            _hintCanvasGo.SetActive(false);
+        }
+
+        private void UpdateWheelHint(bool show)
+        {
+            if (!_wheelHintBuilt) BuildWheelHint();
+            if (_wheelHintDone || _hintCanvasGo == null) return;
+            if (show && !_hintCanvasGo.activeSelf) _hintCanvasGo.SetActive(true);
+            if (!_hintCanvasGo.activeSelf) return;
+            float target = show ? 1f : 0f;
+            _hintGroup.alpha = Mathf.MoveTowards(_hintGroup.alpha, target, Time.unscaledDeltaTime * 3f);
+            if (!show && _hintGroup.alpha <= 0.01f) _hintCanvasGo.SetActive(false);
+        }
+
+        private void CompleteWheelHint()
+        {
+            if (_wheelHintDone) return;
+            _wheelHintDone = true;
+            if (_hintCanvasGo != null) Destroy(_hintCanvasGo);
+            _hintCanvasGo = null;
+            _hintGroup = null;
+        }
+
+        private static float ReadScrollY()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Mouse mouse = Mouse.current;
+            return mouse != null ? mouse.scroll.ReadValue().y : 0f;
+#else
+            return Input.mouseScrollDelta.y;
+#endif
+        }
+
+        private bool IsRadioKnobBusy()
+        {
+            if (_radioTuner == null) _radioTuner = FindFirstObjectByType<RadioTunerController>();
+            return _radioTuner != null && _radioTuner.IsTurningOrHolding;
+        }
+
+        private static bool TryGetMousePos(out Vector2 pos)
+        {
+#if ENABLE_INPUT_SYSTEM
+            Mouse m = Mouse.current;
+            if (m != null) { pos = m.position.ReadValue(); return true; }
+            pos = Vector2.zero;
+            return false;
+#else
+            pos = Input.mousePosition;
+            return true;
+#endif
         }
 
         /// <summary>
@@ -812,26 +944,6 @@ namespace LastSignal.StoryCore
             return false;
         }
 
-        private bool IsClickOnBookmark(Vector2 mousePos)
-        {
-            if (bookmarkTransform == null) return false;
-            Camera cam = interactionCamera != null ? interactionCamera : Camera.main;
-            if (cam == null) return false;
-
-            Ray ray = cam.ScreenPointToRay(mousePos);
-            int hitCount = Physics.RaycastNonAlloc(ray, _raycastHits, 10f, ~0, QueryTriggerInteraction.Collide);
-            for (int i = 0; i < hitCount; i++)
-            {
-                Transform hitTr = _raycastHits[i].transform;
-                if (hitTr != null && (hitTr == bookmarkTransform || hitTr.IsChildOf(bookmarkTransform)))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         private void EnsureAudioSource()
         {
             if (pageFlipAudioSource == null) pageFlipAudioSource = gameObject.AddComponent<AudioSource>();
@@ -890,32 +1002,6 @@ namespace LastSignal.StoryCore
         {
             t = Mathf.Clamp01(t);
             return t * t * t * (t * (t * 6f - 15f) + 10f);
-        }
-
-        private static bool WasFlipNextPressed()
-        {
-#if ENABLE_INPUT_SYSTEM
-            Keyboard kb = Keyboard.current;
-            Mouse mouse = Mouse.current;
-            bool key = kb != null && (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame);
-            bool wheel = mouse != null && mouse.scroll.ReadValue().y < -10f;
-            return key || wheel;
-#else
-            return Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.Tab) || Input.mouseScrollDelta.y < -0.1f;
-#endif
-        }
-
-        private static bool WasFlipPrevPressed()
-        {
-#if ENABLE_INPUT_SYSTEM
-            Keyboard kb = Keyboard.current;
-            Mouse mouse = Mouse.current;
-            bool key = kb != null && (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame);
-            bool wheel = mouse != null && mouse.scroll.ReadValue().y > 10f;
-            return key || wheel;
-#else
-            return Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow) || Input.mouseScrollDelta.y > 0.1f;
-#endif
         }
 
         private static bool WasLeftMousePressed(out Vector2 mousePos)

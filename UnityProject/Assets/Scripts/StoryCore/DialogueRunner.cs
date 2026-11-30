@@ -277,6 +277,19 @@ namespace LastSignal.StoryCore
         }
 
         /// <summary>
+        /// Полный сброс состояния диалогов и счётчиков обучения при чистом старте / «Начать заново».
+        /// </summary>
+        public void ResetRunState()
+        {
+            StopCurrentCall(notifyFinished: false);
+            _fireMissionSubmitted = false;
+            _fireMissionSquare = null;
+            _fireMissionOneShell = false;
+            _keywordJotRowCounter = 0;
+            subtitleUI?.ResetTutorialHints();
+        }
+
+        /// <summary>
         /// Экспортирует полный список всех озвучиваемых реплик Ночи 1 и Ночи 2 в корень проекта
         /// в файл voice_lines_manifest.txt формата: lineId | speaker | text
         /// </summary>
@@ -701,7 +714,9 @@ namespace LastSignal.StoryCore
                         }
 
                         remaining -= Time.deltaTime;
-                        if (remaining <= 0f && revealDone)
+                        bool manual = ManualAdvanceActive;
+                        subtitleUI?.SetAwaitingAdvance(manual && revealDone && remaining <= 0f);
+                        if (!manual && remaining <= 0f && revealDone)
                         {
                             break;
                         }
@@ -709,8 +724,15 @@ namespace LastSignal.StoryCore
 
                     yield return null;
                 }
+                subtitleUI?.SetAwaitingAdvance(false);
             }
         }
+
+        /// <summary>
+        /// Реплика ждёт подтверждения игрока (ЛКМ по титрам / ПКМ по титрам / Пробел).
+        /// В скриптовых кульминациях (обстрелы, ракета «Адрес», мост) автопродолжение сохраняется.
+        /// </summary>
+        private bool ManualAdvanceActive => subtitleUI != null && !_isInScriptedClimax;
 
         /// <summary>
         /// Воспроизводит AudioClip через радио-AudioSource и ждёт СТРОГО завершения И печати субтитров, И аудиоклипа.
@@ -774,13 +796,16 @@ namespace LastSignal.StoryCore
                     }
                 }
 
-                if (clipDone && revealDone)
+                bool manualClip = allowClickSkip && ManualAdvanceActive;
+                subtitleUI?.SetAwaitingAdvance(manualClip && clipDone && revealDone);
+                if (clipDone && revealDone && !manualClip)
                 {
                     break;
                 }
 
                 yield return null;
             }
+            subtitleUI?.SetAwaitingAdvance(false);
 
             if (token == _runToken && voiceAudioSource != null)
             {
@@ -837,13 +862,16 @@ namespace LastSignal.StoryCore
                             break;
                         }
                         rem -= Time.deltaTime;
-                        if (rem <= 0f && revealDone)
+                        bool manualQ = ManualAdvanceActive;
+                        subtitleUI?.SetAwaitingAdvance(manualQ && revealDone && rem <= 0f);
+                        if (!manualQ && rem <= 0f && revealDone)
                         {
                             break;
                         }
                     }
                     yield return null;
                 }
+                subtitleUI?.SetAwaitingAdvance(false);
             }
 
             if (token == _runToken)

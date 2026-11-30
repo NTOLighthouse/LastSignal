@@ -108,7 +108,8 @@ namespace LastSignal.StoryCore
         {
             if (autoStartOnPlay && nightSchedules.Count > 0)
             {
-                StartNight(Mathf.Clamp(startNightIndex, 0, nightSchedules.Count - 1));
+                int clampedStart = Mathf.Clamp(startNightIndex, 0, nightSchedules.Count - 1);
+                StartNight(clampedStart);
             }
         }
 
@@ -144,6 +145,53 @@ namespace LastSignal.StoryCore
         public void StartNight3FromMenu() => StartNight(2);
 
         /// <summary>
+        /// Централизованный полный сброс всего состояния прохождения (сюжетные флаги, история звонков,
+        /// комната, книга и все счётчики обучения). Вызывается при чистом старте Ночи 1 и «Начать заново».
+        /// </summary>
+        public void ResetAllRunState()
+        {
+            if (_transitionCoroutine != null)
+            {
+                StopCoroutine(_transitionCoroutine);
+                _transitionCoroutine = null;
+            }
+
+            if (_midPauseExplosionCoroutine != null)
+            {
+                StopCoroutine(_midPauseExplosionCoroutine);
+                _midPauseExplosionCoroutine = null;
+            }
+
+            _endingTriggered = false;
+            nightRunning = false;
+            activeNightIndex = -1;
+            _currentSchedule = null;
+            _sequenceCooldownTimer = 0f;
+            remainingScheduledCallsCount = 0;
+
+            _pendingIncomingCalls.Clear();
+            _availableOutgoingCalls.Clear();
+            _answeredCallQueue.Clear();
+
+            dialogueRunner?.ResetRunState();
+
+            SubtitleDialogueUI sub = FindFirstObjectByType<SubtitleDialogueUI>(FindObjectsInactive.Include);
+            sub?.ResetTutorialHints();
+            sub?.HideAll();
+
+            flagsState?.ResetAll();
+
+            lineRouter?.ClearAllRingingLines();
+            lineRouter?.ClearDamagedPorts();
+            lineRouter?.ForceReturnAllPlugsHome();
+
+            roomAtmosphere?.ResetToNight1CleanState();
+            headphonesAction?.ResetActionState();
+            intermissionUI?.HideImmediate();
+            spreadController?.ResetRunState();
+        }
+
+        /// <summary>
         /// Запускает указанную смену (0 = Ночь 1, 1 = Ночь 2, 2 = Ночь 3) с сохранением контрольной точки.
         /// </summary>
         public void StartNight(int scheduleIndex)
@@ -152,6 +200,11 @@ namespace LastSignal.StoryCore
             {
                 Debug.LogWarning($"[NightSessionManager] Не найден NightScheduleAsset по индексу {scheduleIndex}.", this);
                 return;
+            }
+
+            if (scheduleIndex == 0)
+            {
+                ResetAllRunState();
             }
 
             if (_transitionCoroutine != null)
@@ -202,6 +255,12 @@ namespace LastSignal.StoryCore
                 if (_currentSchedule.nightNumber == 3)
                 {
                     flagsState.ResetNight3TransientFlags();
+                }
+                else if (_currentSchedule.nightNumber == 2)
+                {
+                    // «Зима» выходит в эфир только в Ночь 2: доклад о ней не может быть «унаследован» из прошлых прогонов.
+                    flagsState.SetFlag(StoryFlag.ZimaReported, false);
+                    if (_currentSchedule.hasReservePassword) flagsState.UnlockReservePasswordTable();
                 }
                 else if (_currentSchedule.hasReservePassword)
                 {
@@ -755,8 +814,43 @@ namespace LastSignal.StoryCore
             }
         }
 
+        /// <summary>
+        /// Убирает из очереди взаимоисключающие ветки (например, 2.11a «Тополь спасён» / «Тополь потерян»),
+        /// чьё флаговое условие уже не выполнится: иначе невыбранная ветка вечно висит в очереди
+        /// и ночь никогда не считается завершённой (переход в следующую ночь не запускается).
+        /// </summary>
+        private void PruneUnreachableBranchCalls()
+        {
+            if (flagsState == null || _pendingIncomingCalls.Count == 0 || _currentSchedule == null)
+            {
+                return;
+            }
+
+            for (int i = _pendingIncomingCalls.Count - 1; i >= 0; i--)
+            {
+                CallScenarioAsset call = _pendingIncomingCalls[i];
+                if (call == null)
+                {
+                    _pendingIncomingCalls.RemoveAt(i);
+                    continue;
+                }
+
+                bool flagsFail = !flagsState.CheckCondition(call.requiredFlag, call.forbiddenFlag, null);
+                bool hasFlagGate = call.requiredFlag != StoryFlag.None || call.forbiddenFlag != StoryFlag.None;
+                if (flagsFail && hasFlagGate && IsClockAtOrPast(call.scheduledHour, call.scheduledMinute))
+                {
+                    _pendingIncomingCalls.RemoveAt(i);
+                    flagsState.MarkCallCompleted(call.callId);
+                }
+            }
+
+            remainingScheduledCallsCount = _pendingIncomingCalls.Count;
+        }
+
         private void CheckNightCompletion()
         {
+            PruneUnreachableBranchCalls();
+
             if (_pendingIncomingCalls.Count > 0 ||
                 _answeredCallQueue.Count > 0 ||
                 (lineRouter != null && lineRouter.RingingCount > 0) ||
@@ -906,12 +1000,7 @@ namespace LastSignal.StoryCore
 
         private void RestartFromCurrentNightOrBeginning()
         {
-            if (flagsState != null)
-            {
-                flagsState.ResetAll();
-            }
-
-            intermissionUI?.HideImmediate();
+            ResetAllRunState();
             if (nightSchedules.Count > 0)
             {
                 StartNight(0);

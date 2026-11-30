@@ -13,6 +13,12 @@ namespace LastSignal.SwitchboardSystem
         private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
         private static readonly Dictionary<Mesh, Mesh> SmoothMeshCache = new Dictionary<Mesh, Mesh>();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            SmoothMeshCache.Clear();
+        }
+
         [Header("Стиль аниме-обводки")]
         [SerializeField] private Material maskMaterialTemplate;
         [SerializeField] private Material outlineMaterialTemplate;

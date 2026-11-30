@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace LastSignal
 {
@@ -29,15 +29,47 @@ namespace LastSignal
 
         [Header("Тяжёлая плавность рук (Metro SmoothDamp)")]
         [Tooltip("Время сглаживания позиции виртуального таргета (сек, 0.14-0.18 для увесистого хода).")]
-        [Range(0.02f, 0.45f)] public float positionSmoothTime = 0.16f;
+        [HideInInspector] [Range(0.02f, 0.45f)] public float positionSmoothTime = 0.16f; // legacy (не используется)
         [Tooltip("Время сглаживания веса IK при отрыве/возврате на стол (сек, 0.24-0.28).")]
-        [Range(0.04f, 0.55f)] public float weightSmoothTime = 0.26f;
+        [HideInInspector] [Range(0.04f, 0.55f)] public float weightSmoothTime = 0.26f; // legacy (не используется)
         [Tooltip("Скорость сглаживания поворота кисти (7-9 для плавного тактильного вращения).")]
-        [Range(3f, 25f)] public float rotationSmoothSpeed = 8f;
+        [HideInInspector] [Range(3f, 25f)] public float rotationSmoothSpeed = 8f; // legacy (не используется)
+
+        [Header("Резкость IK (быстро, собранно, без «ваты»)")]
+        [Tooltip("Сглаживание позиции таргета, сек. 0.03-0.045 = резко и точно.")]
+        [Range(0.005f, 0.4f)] public float ikPositionSmoothTime = 0.038f;
+        [Tooltip("Сглаживание поворота кисти, сек. 0.04-0.055 = собрано.")]
+        [Range(0.005f, 0.4f)] public float ikRotationSmoothTime = 0.045f;
+        [Tooltip("Сглаживание веса IK (взять/отпустить), сек.")]
+        [Range(0.005f, 0.5f)] public float ikWeightSmoothTime = 0.065f;
+        [Tooltip("Множитель резкости следования (1 = как заданы времена, 2 = вдвое быстрее).")]
+        [Range(0.25f, 8f)] public float handFollowSharpness = 1f;
+        [Tooltip("Жёсткая синхронизация: при удержании движущегося предмета (карандаш, штекер) сводит задержку практически к нулю.")]
+        public bool hardSync = false;
+
+        [Header("Дуга переноса руки (Anti-Clipping при перелёте между зонами)")]
+        public bool enableTransferArc = true;
+        [Tooltip("Минимальная дистанция смены зоны (м), при которой добавляется дуга подъёма вверх.")]
+        [Range(0.04f, 0.25f)] public float transferArcMinDistance = 0.09f;
+        [Tooltip("Высота параболической дуги подъёма по мировой оси Up (м).")]
+        [Range(0f, 0.08f)] public float transferArcHeight = 0.042f;
+
+        [Header("Защита от провала кисти в столешницу")]
+        public bool clampToDeskSurface = true;
+        [Tooltip("Минимальный зазор над уровнем столешницы (м), если задан manualDeskSurfaceY.")]
+        [Range(0f, 0.05f)] public float deskSurfaceClearance = 0.015f;
+        [Tooltip("Мировая высота столешницы Y. Оставьте < -100 для авто-захвата базовой высоты покоя ладони.")]
+        public float manualDeskSurfaceY = -999f;
+
+        /// <summary>Оффсет кисти из HandGripPreset (в системе координат таргета). Выставляется BookHandsIKController.</summary>
+        [HideInInspector] public Vector3 gripPositionOffset;
+        [HideInInspector] public Vector3 gripRotationOffsetEuler;
+        private Vector3 _smoothGripPos;
+        private Vector3 _smoothGripRot;
 
         [Header("Живое дыхание рук при удержании книги/письма")]
         public bool enableHandBreathing = false;
-        [Range(0f, 0.008f)] public float breathingAmplitude = 0.0025f;
+        [Range(0f, 0.008f)] public float breathingAmplitude = 0.0015f;
 
         [Header("Ограничение выворота кисти")]
         [Tooltip("Ограничивает локальный поворот кисти относительно предплечья, чтобы запястье не выворачивалось на 180°.")]
@@ -76,6 +108,15 @@ namespace LastSignal
         private bool _smoothInitialized;
         private float _breathClock;
         private float _breathBlend;
+
+        // Transfer arc & desk-floor anti-clipping state
+        private Transform _lastTargetRef;
+        private Vector3 _lastTargetRawPos;
+        private bool _arcActive;
+        private float _arcTotalDist;
+        private float _arcCurrentHeight;
+        private float _restHandWorldY;
+        private bool _restHandYCaptured;
 
         public float SmoothedWeight => _smoothWeight;
         public float CurrentStretchFactor => _currentStretch;
@@ -118,6 +159,11 @@ namespace LastSignal
             float fLen = Vector3.Distance(forearm.position, hand.position);
             if (uLen > 0.001f) _restUpperLen = uLen;
             if (fLen > 0.001f) _restForearmLen = fLen;
+            if (!_restHandYCaptured)
+            {
+                _restHandWorldY = hand.position.y;
+                _restHandYCaptured = true;
+            }
             _restBonesCaptured = true;
         }
 
@@ -144,6 +190,10 @@ namespace LastSignal
             _smoothInitialized = false;
             _currentStretch = 1f;
             _stretchVelocity = 0f;
+            _arcActive = false;
+            _arcTotalDist = 0f;
+            _arcCurrentHeight = 0f;
+            _lastTargetRef = null;
         }
 
         private void LateUpdate()
@@ -152,6 +202,8 @@ namespace LastSignal
             {
                 return;
             }
+
+            if (HandPoseAuthoringTool.EditModeActive) return; // ручная настройка позы: IK не трогает риг
 
             CaptureRestBonePositions();
             // Always restore exact rest bone positions before measuring l1/l2 or early-outing to Idle (zero drift!)
@@ -172,7 +224,7 @@ namespace LastSignal
                     _smoothWeight,
                     desiredWeight,
                     ref _weightVelocity,
-                    Mathf.Max(0.01f, weightSmoothTime),
+                    Mathf.Max(0.003f, ikWeightSmoothTime / Mathf.Max(0.1f, handFollowSharpness)),
                     Mathf.Infinity,
                     dt);
             }
@@ -197,31 +249,104 @@ namespace LastSignal
                 _smoothRot = Quaternion.LookRotation(hand.up, hand.forward);
                 _posVelocity = Vector3.zero;
                 _smoothInitialized = true;
+                _lastTargetRef = null;
+                _arcActive = false;
+                if (!_restHandYCaptured)
+                {
+                    _restHandWorldY = hand.position.y;
+                    _restHandYCaptured = true;
+                }
             }
 
             // Smoothly guide virtual target toward active target (never teleports on target swap!)
             // When returning to Idle (target == null or desiredWeight == 0), hold/coast smoothly at last pose while _smoothWeight fades out.
+            float arcLiftY = 0f;
             if (target != null && desiredWeight > 0.001f)
             {
                 if (dt > 0f)
                 {
-                    _smoothPos = Vector3.SmoothDamp(
-                        _smoothPos,
-                        target.position,
-                        ref _posVelocity,
-                        Mathf.Max(0.01f, positionSmoothTime),
-                        Mathf.Infinity,
-                        dt);
+                    float sharp = Mathf.Max(0.1f, handFollowSharpness);
+                    float gripT = 1f - Mathf.Exp(-30f * sharp * dt);
+                    _smoothGripPos = Vector3.Lerp(_smoothGripPos, gripPositionOffset, gripT);
+                    _smoothGripRot = Vector3.Lerp(_smoothGripRot, gripRotationOffsetEuler, gripT);
+                    Quaternion tgtRot = target.rotation * Quaternion.Euler(_smoothGripRot);
+                    Vector3 tgtPos = target.position + target.rotation * _smoothGripPos;
 
-                    float rotT = 1f - Mathf.Exp(-rotationSmoothSpeed * dt);
-                    _smoothRot = Quaternion.Slerp(_smoothRot, target.rotation, rotT);
+                    // Detect zone-to-zone transfer (> transferArcMinDistance) to add a smooth parabolic anti-clipping lift
+                    bool targetSwapped = _lastTargetRef != target;
+                    bool targetJumped = _lastTargetRef != null && Vector3.Distance(_lastTargetRawPos, tgtPos) > transferArcMinDistance;
+                    if (enableTransferArc && !hardSync && (targetSwapped || targetJumped))
+                    {
+                        float travelDist = Vector3.Distance(_smoothPos, tgtPos);
+                        if (travelDist > transferArcMinDistance)
+                        {
+                            _arcActive = true;
+                            _arcTotalDist = travelDist;
+                            _arcCurrentHeight = transferArcHeight * Mathf.Clamp01(travelDist / 0.22f);
+                        }
+                    }
+                    _lastTargetRef = target;
+                    _lastTargetRawPos = tgtPos;
+
+                    if (hardSync && _smoothWeight > 0.85f)
+                    {
+                        float rem = Vector3.Distance(_smoothPos, tgtPos);
+                        if (rem <= 0.015f || _smoothWeight > 0.94f)
+                        {
+                            _smoothPos = tgtPos;
+                            _posVelocity = Vector3.zero;
+                            _smoothRot = tgtRot;
+                        }
+                        else
+                        {
+                            _smoothPos = Vector3.SmoothDamp(_smoothPos, tgtPos, ref _posVelocity, 0.012f, Mathf.Infinity, dt);
+                            _smoothRot = Quaternion.Slerp(_smoothRot, tgtRot, 1f - Mathf.Exp(-dt / 0.012f));
+                        }
+                        _arcActive = false;
+                    }
+                    else
+                    {
+                        float posTime = hardSync ? 0.014f : Mathf.Max(0.003f, ikPositionSmoothTime / sharp);
+                        float rotTime = hardSync ? 0.016f : Mathf.Max(0.005f, ikRotationSmoothTime / sharp);
+                        _smoothPos = Vector3.SmoothDamp(
+                            _smoothPos,
+                            tgtPos,
+                            ref _posVelocity,
+                            posTime,
+                            Mathf.Infinity,
+                            dt);
+
+                        float rotT = 1f - Mathf.Exp(-dt / rotTime);
+                        _smoothRot = Quaternion.Slerp(_smoothRot, tgtRot, rotT);
+                    }
+
+                    if (_arcActive && _arcTotalDist > 1e-4f)
+                    {
+                        float remaining = Vector3.Distance(_smoothPos, tgtPos);
+                        if (remaining < 0.012f)
+                        {
+                            _arcActive = false;
+                        }
+                        else
+                        {
+                            float progress = Mathf.Clamp01(1f - (remaining / _arcTotalDist));
+                            arcLiftY = 4f * progress * (1f - progress) * _arcCurrentHeight;
+                        }
+                    }
                 }
             }
             else if (dt > 0f)
             {
                 // Damp residual velocity smoothly while fading weight out so hand never jerks in mid-air
-                _posVelocity = Vector3.Lerp(_posVelocity, Vector3.zero, 1f - Mathf.Exp(-12f * dt));
-                _smoothPos += _posVelocity * (dt * 0.25f);
+                _arcActive = false;
+                _lastTargetRef = null;
+                _posVelocity = Vector3.Lerp(_posVelocity, Vector3.zero, 1f - Mathf.Exp(-14f * dt));
+                _smoothPos += _posVelocity * (dt * 0.22f);
+                if (enableTransferArc)
+                {
+                    // Gentle lift mid-return so returning hand clears the desk edge cleanly
+                    arcLiftY = 4f * _smoothWeight * (1f - _smoothWeight) * (transferArcHeight * 0.55f);
+                }
             }
 
             float w = Mathf.Clamp01(_smoothWeight);
@@ -243,8 +368,8 @@ namespace LastSignal
                 return;
             }
 
-            // NEVER modify upperArm.position! Only solve rotations using virtual _smoothPos (+ subtle breathing) & _smoothRot.
-            Vector3 solvePos = _smoothPos;
+            // NEVER modify upperArm.position! Only solve rotations using virtual _smoothPos (+ arc lift + subtle breathing) & _smoothRot.
+            Vector3 solvePos = _smoothPos + Vector3.up * arcLiftY;
             float targetBreath = enableHandBreathing ? 1f : 0f;
             if (dt > 0f)
             {
@@ -256,6 +381,18 @@ namespace LastSignal
                     float bx = Mathf.Cos(_breathClock * 0.82f + phase) * (breathingAmplitude * 0.65f) * _breathBlend;
                     float by = Mathf.Sin(_breathClock * 1.24f + phase) * breathingAmplitude * _breathBlend;
                     solvePos += new Vector3(bx, by, 0f);
+                }
+            }
+
+            // Desk-surface floor protection: never allow solved palm target to sink below tabletop
+            if (clampToDeskSurface)
+            {
+                float minSafeY = manualDeskSurfaceY > -100f
+                    ? (manualDeskSurfaceY + deskSurfaceClearance)
+                    : (_restHandYCaptured ? (_restHandWorldY - 0.008f) : float.NegativeInfinity);
+                if (solvePos.y < minSafeY)
+                {
+                    solvePos.y = minSafeY;
                 }
             }
 
@@ -304,17 +441,41 @@ namespace LastSignal
             float dist = Mathf.Clamp(rawDist, minReach, maxReach);
             Vector3 dir = toTarget.sqrMagnitude > 1e-8f ? toTarget.normalized : Vector3.forward;
 
-            Vector3 polePos = pole != null ? pole.position : (a + Vector3.down * 0.4f);
+            // Compute anatomical down-outward-back elbow bias so elbows NEVER flip up in front of camera
+            Camera cam = Camera.main;
+            Vector3 bodyRight = cam != null ? cam.transform.right : Vector3.right;
+            Vector3 bodyFwd = cam != null ? Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up) : Vector3.forward;
+            if (bodyFwd.sqrMagnitude < 1e-4f) bodyFwd = Vector3.forward;
+            bodyFwd.Normalize();
+            Vector3 anatomicalBias = (Vector3.down * 0.72f + (isLeftHand ? -bodyRight : bodyRight) * 0.48f - bodyFwd * 0.50f).normalized;
+
+            Vector3 polePos = pole != null ? pole.position : (a + anatomicalBias * 0.45f);
             Vector3 poleDir = Vector3.ProjectOnPlane(polePos - a, dir);
+            if (poleDir.sqrMagnitude < 1e-6f)
+            {
+                poleDir = Vector3.ProjectOnPlane(anatomicalBias, dir);
+            }
             if (poleDir.sqrMagnitude < 1e-6f)
             {
                 poleDir = Vector3.ProjectOnPlane(Vector3.down, dir);
             }
             if (poleDir.sqrMagnitude < 1e-6f)
             {
-                poleDir = Vector3.ProjectOnPlane(Vector3.right, dir);
+                poleDir = Vector3.ProjectOnPlane(bodyRight, dir);
             }
             poleDir.Normalize();
+
+            // Prevent elbow from ever inverting upward into camera view when reaching high jacks/radio
+            if (poleDir.y > 0.12f)
+            {
+                Vector3 safeBias = Vector3.ProjectOnPlane(anatomicalBias, dir);
+                if (safeBias.sqrMagnitude > 1e-6f)
+                {
+                    safeBias.Normalize();
+                    float flipT = Mathf.Clamp01((poleDir.y - 0.12f) / 0.35f);
+                    poleDir = Vector3.Slerp(poleDir, safeBias, flipT).normalized;
+                }
+            }
 
             // Law of cosines for elbow position (using soft-stretched segment lengths sL1, sL2)
             float cosAngleA = Mathf.Clamp((sL1 * sL1 + dist * dist - sL2 * sL2) / (2f * sL1 * dist), -1f, 1f);

@@ -66,6 +66,12 @@ namespace LastSignal.StoryCore
         private UnityEngine.UI.Button _sheetQuitBtn;
         private static Sprite _cachedVignetteSprite;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            _cachedVignetteSprite = null;
+        }
+
         public event Action OnContinueRequested;
         public event Action OnRestartRequested;
 

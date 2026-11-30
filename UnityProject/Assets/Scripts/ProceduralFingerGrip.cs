@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace LastSignal
@@ -9,7 +9,9 @@ namespace LastSignal
         PlugPinch = 1,
         RadioKnob = 2,
         LetterPinch = 3,
-        PencilWrite = 4
+        PencilWrite = 4,
+        Book = 5,
+        Headphones = 6
     }
 
     /// <summary>
@@ -35,6 +37,58 @@ namespace LastSignal
             [HideInInspector] public bool[] axisVerified;
         }
 
+        [System.Serializable]
+        public struct FingerGripProfile
+        {
+            [Range(0f, 1f)] public float thumb;
+            [Range(0f, 1f)] public float index;
+            [Range(0f, 1f)] public float middle;
+            [Range(0f, 1f)] public float ring;
+            [Range(0f, 1f)] public float pinky;
+            [Range(0.2f, 1.4f)] public float proximalScale;
+            [Range(0.2f, 1.4f)] public float intermediateScale;
+            [Range(0.2f, 1.4f)] public float distalScale;
+            [Tooltip("Доп. оппозиция (приведение) основания большого пальца к указательному.")]
+            [Range(0f, 1f)] public float thumbOpposition;
+
+            public FingerGripProfile(
+                float thumb, float index, float middle, float ring, float pinky,
+                float proximalScale = 1.0f, float intermediateScale = 1.0f, float distalScale = 0.78f,
+                float thumbOpposition = 0.35f)
+            {
+                this.thumb = thumb;
+                this.index = index;
+                this.middle = middle;
+                this.ring = ring;
+                this.pinky = pinky;
+                this.proximalScale = proximalScale;
+                this.intermediateScale = intermediateScale;
+                this.distalScale = distalScale;
+                this.thumbOpposition = thumbOpposition;
+            }
+
+            public float GetFingerWeight(int fingerIdx)
+            {
+                switch (fingerIdx)
+                {
+                    case 0: return thumb;
+                    case 1: return index;
+                    case 2: return middle;
+                    case 3: return ring;
+                    default: return pinky;
+                }
+            }
+
+            public float GetPhalanxScale(int phalanx, bool isPinchFinger)
+            {
+                if (phalanx == 0) return proximalScale > 0.01f ? proximalScale : 1f;
+                if (phalanx == 1) return intermediateScale > 0.01f ? intermediateScale : 1f;
+                float d = distalScale > 0.01f ? distalScale : 0.78f;
+                // На щипках кончик пальца мягче (подушечка, а не крючок), а прибранные пальцы сгибаются плотнее
+                return isPinchFinger ? d : Mathf.Lerp(d, 0.92f, 0.5f);
+            }
+        }
+
         [Header("Кисть и пальцы")]
         public Transform handBone;
         public bool isLeftHand = false;
@@ -45,13 +99,136 @@ namespace LastSignal
         public Vector3 thumbCurlAxis = Vector3.left;
 
         [Header("Параметры плавности смены позы (живой тактильный темп)")]
-        [Range(2f, 25f)] public float poseBlendSpeed = 7f;
+        [HideInInspector] [Range(2f, 25f)] public float poseBlendSpeed = 7f; // legacy (не используется)
+
+        [Header("Резкость пальцев")]
+        [Tooltip("Скорость интерполяции пальцев к позе (выше = резче). 14-18 — собранно и естественно.")]
+        [Range(2f, 60f)] public float fingerBlendSpeed = 16f;
+
+        [Header("Живое дыхание пальцев в покое")]
+        [Range(0f, 3f)] public float idleBreathAngleDeg = 1.1f;
+        [Range(0.2f, 3f)] public float idleBreathSpeed = 1.15f;
+
+        [Header("Анатомические профили всех 5 пальцев (0 = разогнут, 1 = согнут)")]
+        public FingerGripProfile idleProfile = new FingerGripProfile(0.14f, 0.16f, 0.22f, 0.28f, 0.34f, 0.95f, 1.0f, 0.80f, 0.25f);
+        public FingerGripProfile plugProfile = new FingerGripProfile(0.30f, 0.34f, 0.52f, 0.82f, 0.88f, 1.06f, 1.0f, 0.62f, 0.55f);
+        public FingerGripProfile radioKnobProfile = new FingerGripProfile(0.44f, 0.50f, 0.78f, 0.86f, 0.90f, 1.06f, 1.0f, 0.60f, 0.65f);
+        public FingerGripProfile pencilProfile = new FingerGripProfile(0.50f, 0.56f, 0.62f, 0.84f, 0.88f, 1.05f, 1.0f, 0.60f, 0.70f);
+        public FingerGripProfile bookProfile = new FingerGripProfile(0.12f, 0.15f, 0.18f, 0.22f, 0.26f, 0.92f, 0.98f, 0.76f, 0.20f);
+        public FingerGripProfile letterProfile = new FingerGripProfile(0.36f, 0.40f, 0.45f, 0.65f, 0.72f, 1.04f, 1.0f, 0.64f, 0.50f);
+        public FingerGripProfile headphonesProfile = new FingerGripProfile(0.38f, 0.48f, 0.52f, 0.54f, 0.50f, 0.98f, 1.0f, 0.82f, 0.45f);
+
+        [Header("Пресеты хватов (HandGripPreset). Пусто = процедурные профили выше")]
+        public HandGripPreset idlePreset;
+        public HandGripPreset pencilPreset;
+        public HandGripPreset plugPreset;
+        public HandGripPreset radioKnobPreset;
+        public HandGripPreset bookPreset;
+        public HandGripPreset letterPreset;
+        public HandGripPreset headphonesPreset;
+
+        private readonly List<Transform> _allBones = new List<Transform>();
+        private readonly Dictionary<Transform, Quaternion> _boneRest = new Dictionary<Transform, Quaternion>();
+        private readonly Dictionary<Transform, Quaternion> _boneCur = new Dictionary<Transform, Quaternion>();
+        private bool _boneCacheBuilt;
+        private bool _presetDirty;
 
         private HandPose _currentPose = HandPose.Idle;
         private bool _restCaptured;
 
         public HandPose CurrentPose => _currentPose;
-        public bool IsGripping => _currentPose != HandPose.Idle;
+        public bool IsGripping => _currentPose != HandPose.Idle && _currentPose != HandPose.Book && _currentPose != HandPose.Headphones;
+
+        /// <summary>Пресет для текущей позы (null = процедурный фоллбэк).</summary>
+        public HandGripPreset ActivePreset => GetPreset(_currentPose);
+
+        public HandGripPreset GetPreset(HandPose pose)
+        {
+            switch (pose)
+            {
+                case HandPose.Idle: return idlePreset;
+                case HandPose.PencilWrite: return pencilPreset;
+                case HandPose.PlugPinch: return plugPreset;
+                case HandPose.RadioKnob: return radioKnobPreset;
+                case HandPose.Book: return bookPreset;
+                case HandPose.LetterPinch: return letterPreset;
+                case HandPose.Headphones: return headphonesPreset;
+                default: return null;
+            }
+        }
+
+        private bool HasAnyPreset()
+        {
+            return idlePreset != null || pencilPreset != null || plugPreset != null || radioKnobPreset != null
+                || bookPreset != null || letterPreset != null || headphonesPreset != null;
+        }
+
+        private void BuildBoneCache()
+        {
+            if (_boneCacheBuilt || handBone == null) return;
+            HandBoneUtil.Collect(handBone, _allBones);
+            _boneRest.Clear();
+            for (int i = 0; i < _allBones.Count; i++)
+            {
+                _boneRest[_allBones[i]] = _allBones[i].localRotation;
+            }
+            _boneCacheBuilt = true;
+        }
+
+        /// <summary>true = пресеты управляют костями в этом кадре (легаси-логику пропустить).</summary>
+        private bool ApplyPresetBlend(HandGripPreset preset, float dt)
+        {
+            BuildBoneCache();
+            if (!_boneCacheBuilt) return false;
+
+            float t = 1f - Mathf.Exp(-Mathf.Max(0.1f, fingerBlendSpeed) * dt);
+
+            if (!_presetDirty)
+            {
+                _boneCur.Clear();
+                for (int i = 0; i < _allBones.Count; i++) _boneCur[_allBones[i]] = _allBones[i].localRotation;
+                for (int f = 0; f < fingers.Count; f++)
+                {
+                    FingerChain chain = fingers[f];
+                    if (chain == null || chain.currentAngles == null) continue;
+                    for (int p = 0; p < chain.currentAngles.Length; p++) chain.currentAngles[p] = 0f;
+                }
+                _presetDirty = true;
+            }
+
+            bool converged = true;
+            for (int i = 0; i < _allBones.Count; i++)
+            {
+                Transform bone = _allBones[i];
+                if (bone == null) continue;
+                // Запястьем управляет IK; пресет задаёт его только через handRotationOffsetEuler
+                if (bone == handBone) continue;
+
+                Quaternion target = _boneRest[bone];
+                Vector3 e;
+                if (preset != null && preset.TryGetEuler(HandBoneUtil.GetKey(handBone, bone), out e))
+                {
+                    target = Quaternion.Euler(e);
+                }
+
+                Quaternion cur = _boneCur.TryGetValue(bone, out Quaternion c0) ? c0 : bone.localRotation;
+                cur = Quaternion.Slerp(cur, target, t);
+                if (Quaternion.Angle(cur, target) > 0.15f) converged = false;
+                _boneCur[bone] = cur;
+                bone.localRotation = cur;
+            }
+
+            if (preset == null && converged)
+            {
+                for (int i = 0; i < _allBones.Count; i++)
+                {
+                    if (_allBones[i] != null && _allBones[i] != handBone) _allBones[i].localRotation = _boneRest[_allBones[i]];
+                }
+                _presetDirty = false;
+                return false;
+            }
+            return true;
+        }
 
         private void Awake()
         {
@@ -83,6 +260,14 @@ namespace LastSignal
         public void ResetAnglesImmediate()
         {
             _currentPose = HandPose.Idle;
+            if (_presetDirty && _boneCacheBuilt)
+            {
+                for (int i = 0; i < _allBones.Count; i++)
+                {
+                    if (_allBones[i] != null && _allBones[i] != handBone) _allBones[i].localRotation = _boneRest[_allBones[i]];
+                }
+            }
+            _presetDirty = false;
             for (int f = 0; f < fingers.Count; f++)
             {
                 FingerChain chain = fingers[f];
@@ -220,17 +405,25 @@ namespace LastSignal
 
         private void LateUpdate()
         {
+            if (HandPoseAuthoringTool.EditModeActive) return; // ручная настройка: не перезаписываем кисть и пальцы
             if (fingers == null || fingers.Count == 0) return;
             if (!_restCaptured) CaptureRestPosesOnce();
 
-            // Leave Animator completely untouched once Idle pose has cleanly reached 0 deg
-            if (_currentPose == HandPose.Idle && AllAnglesZero()) return;
+            if (HasAnyPreset() || _presetDirty)
+            {
+                float pdt = Time.unscaledDeltaTime;
+                if (ApplyPresetBlend(ActivePreset, pdt)) return;
+            }
 
             float dt = Time.unscaledDeltaTime;
-            float lerpT = 1f - Mathf.Exp(-poseBlendSpeed * dt);
+            if (dt <= 0f) dt = Time.deltaTime;
+            float lerpT = 1f - Mathf.Exp(-Mathf.Max(1f, fingerBlendSpeed) * dt);
             Vector3 defaultFingerAxis = fingerCurlAxis.sqrMagnitude > 1e-5f ? fingerCurlAxis.normalized : Vector3.left;
             Vector3 palmCenter = ComputePalmCenterWorld();
             Vector3 indexTipWorld = ComputeIndexTipWorld();
+            float idleBreath = (_currentPose == HandPose.Idle && idleBreathAngleDeg > 0.001f)
+                ? Mathf.Sin(Time.unscaledTime * idleBreathSpeed + (isLeftHand ? 0f : 1.2f)) * idleBreathAngleDeg
+                : 0f;
 
             for (int f = 0; f < fingers.Count; f++)
             {
@@ -269,13 +462,10 @@ namespace LastSignal
                         chain.axisVerified[p] = true;
                     }
 
-                    float maxAllowed = chain.isThumb ? 25f : 70f;
-                    float targetAngle = Mathf.Clamp(GetPoseAngle(_currentPose, chain, p), 0f, maxAllowed);
+                    float maxAllowed = chain.isThumb ? 28f : 72f;
+                    float targetAngle = GetPoseAngle(_currentPose, chain, p) + (chain.isThumb ? idleBreath * 0.4f : idleBreath);
+                    targetAngle = Mathf.Clamp(targetAngle, 0f, maxAllowed);
                     float cur = Mathf.Lerp(chain.currentAngles[p], targetAngle, lerpT);
-                    if (_currentPose == HandPose.Idle && cur < 0.08f)
-                    {
-                        cur = 0f;
-                    }
                     cur = Mathf.Clamp(cur, 0f, maxAllowed);
                     chain.currentAngles[p] = cur;
 
@@ -287,48 +477,51 @@ namespace LastSignal
             }
         }
 
-        private static float GetPoseAngle(HandPose pose, FingerChain chain, int phalanx)
+        private FingerGripProfile GetProfile(HandPose pose)
         {
-            if (pose == HandPose.Idle) return 0f;
-
-            bool isThumb = chain.isThumb;
-            string name = chain.fingerName;
-
             switch (pose)
             {
-                case HandPose.PlugPinch:
-                    // Thumb: keep Thumb1 at rest (0..5 deg), bend only Thumb2 & Thumb3 gently (16-20 deg) toward Index
-                    if (isThumb) return phalanx == 0 ? 4f : (phalanx == 1 ? 18f : 20f);
-                    if (name == "Index") return phalanx == 0 ? 38f : (phalanx == 1 ? 42f : 34f);
-                    if (name == "Middle") return phalanx == 0 ? 40f : (phalanx == 1 ? 42f : 36f);
-                    return phalanx == 0 ? 54f : (phalanx == 1 ? 56f : 48f);
-
-                case HandPose.RadioKnob:
-                    // Soft fingertip grip on radio dial
-                    if (isThumb) return phalanx == 0 ? 3f : (phalanx == 1 ? 14f : 16f);
-                    if (name == "Index" || name == "Middle") return phalanx == 0 ? 28f : (phalanx == 1 ? 32f : 26f);
-                    return phalanx == 0 ? 32f : (phalanx == 1 ? 34f : 26f);
-
-                case HandPose.LetterPinch:
-                    // Clean paper-edge pinch
-                    if (isThumb) return phalanx == 0 ? 4f : (phalanx == 1 ? 16f : 18f);
-                    if (name == "Index") return phalanx == 0 ? 32f : (phalanx == 1 ? 34f : 26f);
-                    if (name == "Middle") return phalanx == 0 ? 45f : (phalanx == 1 ? 48f : 38f);
-                    return phalanx == 0 ? 52f : (phalanx == 1 ? 54f : 44f);
-
-                case HandPose.PencilWrite:
-                    // Natural tripod writing grip: gentle thumb opposition (Thumb1 <= 5 deg, Thumb2/3 18-22 deg)
-                    if (isThumb) return phalanx == 0 ? 5f : (phalanx == 1 ? 18f : 22f);
-                    if (name == "Index") return phalanx == 0 ? 38f : (phalanx == 1 ? 30f : 24f);
-                    if (name == "Middle") return phalanx == 0 ? 40f : (phalanx == 1 ? 34f : 26f);
-                    if (name == "Ring") return phalanx == 0 ? 58f : (phalanx == 1 ? 60f : 50f);
-                    return phalanx == 0 ? 62f : (phalanx == 1 ? 64f : 52f);
-
-                default:
-                    return 0f;
+                case HandPose.PlugPinch: return plugProfile;
+                case HandPose.RadioKnob: return radioKnobProfile;
+                case HandPose.PencilWrite: return pencilProfile;
+                case HandPose.Book: return bookProfile;
+                case HandPose.LetterPinch: return letterProfile;
+                case HandPose.Headphones: return headphonesProfile;
+                default: return idleProfile;
             }
         }
 
+        private static int FingerIndex(FingerChain chain)
+        {
+            if (chain.isThumb) return 0;
+            switch (chain.fingerName)
+            {
+                case "Index": return 1;
+                case "Middle": return 2;
+                case "Ring": return 3;
+                default: return 4;
+            }
+        }
+
+        private float GetPoseAngle(HandPose pose, FingerChain chain, int phalanx)
+        {
+            if (chain == null) return 0f;
+            FingerGripProfile profile = GetProfile(pose);
+            int idx = FingerIndex(chain);
+            float k = Mathf.Clamp01(profile.GetFingerWeight(idx));
+
+            if (chain.isThumb)
+            {
+                float baseOpp = Mathf.Lerp(0.28f, 0.62f, Mathf.Clamp01(profile.thumbOpposition));
+                float scale = phalanx == 0 ? baseOpp : (phalanx == 1 ? 1.0f : 0.82f);
+                return k * 28f * scale;
+            }
+
+            bool isPinchPose = pose == HandPose.PlugPinch || pose == HandPose.RadioKnob || pose == HandPose.PencilWrite || pose == HandPose.LetterPinch;
+            bool isPinchFinger = isPinchPose && (idx == 1 || (idx == 2 && (pose == HandPose.PencilWrite || pose == HandPose.PlugPinch)));
+            float phalanxScale = profile.GetPhalanxScale(phalanx, isPinchFinger);
+            return k * 70f * phalanxScale;
+        }
         private Vector3 ComputeIndexTipWorld()
         {
             for (int f = 0; f < fingers.Count; f++)
@@ -429,3 +622,4 @@ namespace LastSignal
         }
     }
 }
+

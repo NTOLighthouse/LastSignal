@@ -22,7 +22,7 @@ namespace LastSignal.StoryCore
     /// </summary>
     public sealed class StoryFlagsState : MonoBehaviour
     {
-        private const string SaveKeyPrefix = "LastSignal_NightCheckpoint_";
+        private readonly Dictionary<int, string> _sessionCheckpoints = new Dictionary<int, string>();
 
         [Header("Текущий прогресс смены")]
         [SerializeField, Range(0, 3)] private int currentNight = 1;
@@ -349,22 +349,12 @@ namespace LastSignal.StoryCore
                 keywords = new List<RecordedKeywordEntry>(recordedKeywords)
             };
 
-            string json = JsonUtility.ToJson(data);
-            PlayerPrefs.SetString(SaveKeyPrefix + nightNumber, json);
-            PlayerPrefs.SetInt(SaveKeyPrefix + "LatestNight", nightNumber);
-            PlayerPrefs.Save();
+            _sessionCheckpoints[nightNumber] = JsonUtility.ToJson(data);
         }
 
         public bool LoadNightCheckpoint(int nightNumber)
         {
-            string key = SaveKeyPrefix + nightNumber;
-            if (!PlayerPrefs.HasKey(key))
-            {
-                return false;
-            }
-
-            string json = PlayerPrefs.GetString(key, string.Empty);
-            if (string.IsNullOrEmpty(json))
+            if (!_sessionCheckpoints.TryGetValue(nightNumber, out string json) || string.IsNullOrEmpty(json))
             {
                 return false;
             }
@@ -390,7 +380,17 @@ namespace LastSignal.StoryCore
             hasShiloTankReport = data.hasShiloTankReport;
             larinInjured = data.larinInjured;
             kobraTriedIn210 = false;
-            recordedKeywords = data.keywords ?? new List<RecordedKeywordEntry>();
+            isReserveEnvelopeOpened = false;
+            yozhAmbushed = false;
+            bridgeBlownEarly = false;
+            order31YozhSent = false;
+            order31YakorSent = false;
+            order31GromSent = false;
+            call33AskedPwd = false;
+            call34AskedPwd = false;
+            recordedKeywords = data.keywords != null
+                ? new List<RecordedKeywordEntry>(data.keywords)
+                : new List<RecordedKeywordEntry>();
             completedCallIds.Clear();
 
             OnStateResetOrLoaded?.Invoke();
@@ -400,6 +400,7 @@ namespace LastSignal.StoryCore
         [ContextMenu("Сбросить все флаги и записи")]
         public void ResetAll()
         {
+            _sessionCheckpoints.Clear();
             currentNight = 1;
             reservePasswordTableUnlocked = false;
             berezaDestroyed = false;

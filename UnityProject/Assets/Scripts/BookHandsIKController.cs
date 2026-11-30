@@ -1,4 +1,4 @@
-using LastSignal.StoryCore;
+﻿using LastSignal.StoryCore;
 using LastSignal.SwitchboardSystem;
 using UnityEngine;
 
@@ -39,6 +39,16 @@ namespace LastSignal
         [Header("Точки хвата на книге (дочерние к Logbook_Root.001)")]
         public Transform leftHandGrip;
         public Transform rightHandGrip;
+
+        [Header("Резкость IK (применяется к обеим рукам)")]
+        [Tooltip("Сглаживание позиции кисти, сек (0.03-0.05 = резко).")]
+        [Range(0.005f, 0.4f)] public float ikPositionSmoothTime = 0.04f;
+        [Tooltip("Сглаживание поворота кисти, сек.")]
+        [Range(0.005f, 0.4f)] public float ikRotationSmoothTime = 0.04f;
+        [Tooltip("Скорость интерполяции пальцев к позе/пресету (выше = резче).")]
+        [Range(2f, 60f)] public float fingerBlendSpeed = 18f;
+        [Tooltip("Общий множитель резкости следования кисти (1 = как заданы времена).")]
+        [Range(0.25f, 8f)] public float handFollowSharpness = 1f;
 
         [Header("Плавность переходов IK")]
         [Min(0.5f)] public float pickUpBlendSpeed = 6.5f;
@@ -248,6 +258,16 @@ namespace LastSignal
             float dt = Time.unscaledDeltaTime;
             bool pencilWriting = pencilAnimator != null && pencilAnimator.IsWriting && pencilGrip != null;
 
+            // Жёсткая синхронизация правой кисти с карандашом при письме (нулевой лаг)
+            if (rightHandIK != null)
+            {
+                rightHandIK.hardSync = pencilWriting;
+                if (pencilAnimator != null)
+                {
+                    pencilAnimator.SetHandBound(pencilWriting && rightHandIK.SmoothedWeight > 0.5f);
+                }
+            }
+
             // Enable subtle living hand breathing when holding the open book or reading the letter
             bool breatheHold = (bookInspectController != null && bookInspectController.IsInspecting) || IsReadingLetter;
             if (leftHandIK != null) leftHandIK.enableHandBreathing = breatheHold;
@@ -287,7 +307,7 @@ namespace LastSignal
                 _leftUsingPlug = false;
                 _rightUsingPlug = false;
                 _leftIsDeskSupporting = false;
-                if (leftFingers != null) leftFingers.SetPose(HandPose.Idle);
+                if (leftFingers != null) leftFingers.SetPose(HandPose.Book);
 
                 // Left hand ALWAYS holds book left edge cleanly
                 if (leftHandIK != null)
@@ -344,7 +364,7 @@ namespace LastSignal
                     }
                     else
                     {
-                        if (rightFingers != null) rightFingers.SetPose(HandPose.Idle);
+                        if (rightFingers != null) rightFingers.SetPose(HandPose.Book);
                         rightHandIK.clampWristRotation = false;
                         UpdateBookRightHandProxy(inspecting, dt);
                         if (_rightProxyTarget != null) rightHandIK.target = _rightProxyTarget;
@@ -555,7 +575,25 @@ namespace LastSignal
 
         private void LateUpdate()
         {
+            PushIkTuning(leftHandIK, leftFingers);
+            PushIkTuning(rightHandIK, rightFingers);
             UpdateTorsoLean(Time.unscaledDeltaTime);
+        }
+
+        /// <summary>Передаёт коэффициенты резкости и оффсеты кисти из HandGripPreset в IK/пальцы.</summary>
+        private void PushIkTuning(SimpleHandIK ik, ProceduralFingerGrip fingers)
+        {
+            if (ik != null)
+            {
+                ik.ikPositionSmoothTime = ikPositionSmoothTime;
+                ik.ikRotationSmoothTime = ikRotationSmoothTime;
+                ik.handFollowSharpness = handFollowSharpness;
+
+                HandGripPreset preset = fingers != null ? fingers.ActivePreset : null;
+                ik.gripPositionOffset = preset != null ? preset.handPositionOffset : Vector3.zero;
+                ik.gripRotationOffsetEuler = preset != null ? preset.handRotationOffsetEuler : Vector3.zero;
+            }
+            if (fingers != null) fingers.fingerBlendSpeed = fingerBlendSpeed;
         }
 
         private void UpdateTorsoLean(float dt)
@@ -952,3 +990,4 @@ namespace LastSignal
         }
     }
 }
+

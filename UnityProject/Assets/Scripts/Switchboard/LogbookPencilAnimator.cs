@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using UnityEngine;
 
@@ -10,7 +10,7 @@ namespace LastSignal.SwitchboardSystem
     /// поверхности правой страницы (без проваливания под книгу/стол), выводит мягкие рукописные штрихи
     /// синхронно с проявлением текста и звуком графита, затем аккуратно кладёт карандаш обратно на стол.
     /// </summary>
-    [DefaultExecutionOrder(0)]
+    [DefaultExecutionOrder(50)]
     public sealed class LogbookPencilAnimator : MonoBehaviour
     {
         // Точный замеренный профиль кривизны Logbook_Page_Right.001 (y = 0.0020 .. 0.1560 -> z поверхности).
@@ -32,7 +32,7 @@ namespace LastSignal.SwitchboardSystem
         [SerializeField, Min(0.15f)] private float liftDuration = 0.48f;
         [SerializeField, Min(0.15f)] private float returnDuration = 0.52f;
         [SerializeField, Min(0.02f)] private float transitArcHeight = 0.085f;
-        [SerializeField, Range(25f, 70f)] private float writingTiltDegrees = 44f;
+        [SerializeField, Range(25f, 70f)] private float writingTiltDegrees = 42f;
         [SerializeField, Range(0f, 0.006f)] private float cursiveAmplitudeVertical = 0.0026f;
         [SerializeField, Range(0f, 0.004f)] private float cursiveAmplitudeHorizontal = 0.0016f;
         [SerializeField, Range(4f, 22f)] private float cursiveFrequency = 13.5f;
@@ -43,6 +43,51 @@ namespace LastSignal.SwitchboardSystem
         [SerializeField] private AudioClip customShortTickClip;
         [SerializeField, Range(0f, 1f)] private float writingVolume = 0.55f;
         [SerializeField, Range(0f, 1f)] private float shortTickVolume = 0.4f;
+
+        [Header("Жёсткая привязка к кисти во время письма")]
+        [Tooltip("Дочерняя точка на кости кисти (правая рука). Пока рука держит карандаш, карандаш жёстко следует за ней. Пусто = привязка выключена.")]
+        [SerializeField] private Transform pencilGripSocket;
+        [Tooltip("Локальное смещение карандаша относительно pencilGripSocket (м).")]
+        [SerializeField] private Vector3 pencilLocalPositionOffset = new Vector3(0.004f, 0.003f, 0.002f);
+        [Tooltip("Локальный поворот карандаша относительно pencilGripSocket (Euler, град).")]
+        [SerializeField] private Vector3 pencilLocalRotationOffset = Vector3.zero;
+
+        [Tooltip("Доп. наклон карандаша к бумаге при жёсткой привязке (град, вокруг локальной Z сокета). ~42 по ТЗ; 0 = только pencilLocalRotationOffset.")]
+        [SerializeField, Range(0f, 90f)] private float boundTiltDegrees = 0f;
+
+        private bool _handBound;
+        private int _boundFrame = -1;
+        private bool _snapApplied;
+        private Vector3 _preSnapPos;
+        private Quaternion _preSnapRot;
+
+        /// <summary>Вызывается BookHandsIKController каждый кадр: true, когда кисть уже на карандаше.</summary>
+        public void SetHandBound(bool bound)
+        {
+            _handBound = bound;
+            _boundFrame = Time.frameCount;
+        }
+
+        private void Update()
+        {
+            // Возвращаем «чистую» позу корутины (до жёсткой привязки прошлого кадра)
+            if (_snapApplied)
+            {
+                transform.SetPositionAndRotation(_preSnapPos, _preSnapRot);
+                _snapApplied = false;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (pencilGripSocket == null || !_handBound || _boundFrame != Time.frameCount || !IsWriting) return;
+            _preSnapPos = transform.position;
+            _preSnapRot = transform.rotation;
+            Quaternion rot = pencilGripSocket.rotation * Quaternion.Euler(pencilLocalRotationOffset) * Quaternion.AngleAxis(boundTiltDegrees, Vector3.forward);
+            Vector3 pos = pencilGripSocket.TransformPoint(pencilLocalPositionOffset);
+            transform.SetPositionAndRotation(pos, rot);
+            _snapApplied = true;
+        }
 
         private Vector3 _restWorldPosition;
         private Quaternion _restWorldRotation;
@@ -382,3 +427,4 @@ namespace LastSignal.SwitchboardSystem
         }
     }
 }
+

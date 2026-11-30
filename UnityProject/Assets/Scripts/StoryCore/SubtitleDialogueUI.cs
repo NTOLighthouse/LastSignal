@@ -152,20 +152,7 @@ namespace LastSignal.StoryCore
                 }
             }
 
-            if (subtitleBodyText != null)
-            {
-                subtitleBodyText.raycastTarget = true;
-            }
-
-            if (subtitlePanel != null)
-            {
-                UnityEngine.UI.Image backdrop = subtitlePanel.GetComponentInChildren<UnityEngine.UI.Image>(true);
-                if (backdrop != null)
-                {
-                    backdrop.raycastTarget = true;
-                }
-            }
-
+            SetSubtitleRaycasts(false);
             HideAll();
             if (rootCanvasGroup != null)
             {
@@ -199,6 +186,139 @@ namespace LastSignal.StoryCore
             }
 
             UpdateTypewriterReveals(dt);
+            UpdateAdvanceInput();
+            UpdateAdvanceIndicator(dt);
+        }
+
+        // ---------- Продолжение диалога по запросу игрока ----------
+        private const int HintMaxShows = 3;
+        private static readonly Color AdvanceAmber = new Color(0.898f, 0.604f, 0.220f, 1f); // #E59A38
+
+        private bool _awaitingAdvance;
+        private TMP_Text _advanceIndicator;
+        private float _indicatorPhase;
+        private int _advanceHintShownCount;
+        private bool _hintCountedThisLine;
+        private bool _showTeachHintThisLine;
+
+        /// <summary>Сбрасывает счётчики подсказок обучения (для нового старта / «Начать заново»).</summary>
+        public void ResetTutorialHints()
+        {
+            _advanceHintShownCount = 0;
+            _hintCountedThisLine = false;
+            _showTeachHintThisLine = false;
+            _awaitingAdvance = false;
+            _indicatorPhase = 0f;
+        }
+
+        /// <summary>Включает/выключает индикатор «▸» и приём Пробела/ПКМ как продолжения.</summary>
+        public void SetAwaitingAdvance(bool awaiting)
+        {
+            if (_awaitingAdvance == awaiting) return;
+            _awaitingAdvance = awaiting;
+            if (awaiting)
+            {
+                _indicatorPhase = 0f;
+                if (!_hintCountedThisLine)
+                {
+                    _hintCountedThisLine = true;
+                    _showTeachHintThisLine = _advanceHintShownCount < HintMaxShows;
+                    if (_showTeachHintThisLine) _advanceHintShownCount++;
+                }
+            }
+        }
+
+        private void SetSubtitleRaycasts(bool on)
+        {
+            if (subtitleBodyText != null) subtitleBodyText.raycastTarget = on;
+            if (subtitlePanel != null)
+            {
+                foreach (UnityEngine.UI.Graphic g in subtitlePanel.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+                {
+                    if (g == _advanceIndicator) continue;
+                    if (g == speakerNameText) { g.raycastTarget = false; continue; }
+                    g.raycastTarget = on;
+                }
+            }
+            if (_advanceIndicator != null) _advanceIndicator.raycastTarget = false;
+        }
+
+        private void EnsureAdvanceIndicator()
+        {
+            if (_advanceIndicator != null || subtitlePanel == null || subtitleBodyText == null) return;
+            var go = new GameObject("AdvanceIndicator", typeof(RectTransform));
+            go.transform.SetParent(subtitlePanel.transform, false);
+            _advanceIndicator = go.AddComponent<TextMeshProUGUI>();
+            _advanceIndicator.font = subtitleBodyText.font;
+            _advanceIndicator.fontSize = 22f;
+            _advanceIndicator.alignment = TextAlignmentOptions.BottomRight;
+            _advanceIndicator.richText = true;
+            _advanceIndicator.raycastTarget = false;
+            _advanceIndicator.color = new Color(AdvanceAmber.r, AdvanceAmber.g, AdvanceAmber.b, 0f);
+            RectTransform rt = _advanceIndicator.rectTransform;
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-18f, 8f);
+            rt.sizeDelta = new Vector2(320f, 30f);
+            _advanceIndicator.text = "▸";
+        }
+
+        private void UpdateAdvanceIndicator(float dt)
+        {
+            bool show = _awaitingAdvance && subtitlePanel != null && subtitlePanel.activeSelf && IsLineRevealFinished;
+            if (show) EnsureAdvanceIndicator();
+            if (_advanceIndicator == null) return;
+
+            if (!show)
+            {
+                if (_advanceIndicator.color.a > 0f)
+                {
+                    Color c = _advanceIndicator.color; c.a = 0f; _advanceIndicator.color = c;
+                }
+                return;
+            }
+
+            _indicatorPhase += dt;
+            float pulse = 0.55f + 0.45f * Mathf.Sin(_indicatorPhase * 4.2f);
+            _advanceIndicator.color = new Color(AdvanceAmber.r, AdvanceAmber.g, AdvanceAmber.b, pulse);
+            string hint = _showTeachHintThisLine && _indicatorPhase < 4f
+                ? "<size=75%><color=#E8DEC8>ЛКМ по титрам — далее</color></size>  ▸"
+                : "▸";
+            if (_advanceIndicator.text != hint) _advanceIndicator.text = hint;
+        }
+
+        private void UpdateAdvanceInput()
+        {
+            if (!_awaitingAdvance && IsLineRevealFinished) return;
+            if (subtitlePanel == null || !subtitlePanel.activeSelf) return;
+            if (_spawnedChoiceButtons.Count > 0 || (_fireMissionPanel != null && _fireMissionPanel.activeSelf)) return;
+            if (GameplayInputGate.IsBlocked) return;
+
+            bool pressed = false;
+#if ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (kb != null && kb.spaceKey.wasPressedThisFrame) pressed = true;
+            // ПКМ — только когда курсор над плашкой титров (иначе ПКМ выходит из фокуса книги/письма/шнура).
+            if (!pressed && mouse != null && mouse.rightButton.wasPressedThisFrame)
+            {
+                RectTransform rt = subtitlePanel.transform as RectTransform;
+                Camera cam = (_parentCanvas != null && _parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay) ? _parentCanvas.worldCamera : null;
+                if (rt != null && RectTransformUtility.RectangleContainsScreenPoint(rt, mouse.position.ReadValue(), cam)) pressed = true;
+            }
+#else
+            if (Input.GetKeyDown(KeyCode.Space)) pressed = true;
+            if (!pressed && Input.GetMouseButtonDown(1))
+            {
+                RectTransform rt = subtitlePanel.transform as RectTransform;
+                if (rt != null && RectTransformUtility.RectangleContainsScreenPoint(rt, Input.mousePosition, null)) pressed = true;
+            }
+#endif
+            if (!pressed) return;
+
+            if (!IsLineRevealFinished) CompleteLineRevealImmediate();
+            else OnSubtitleAdvanceClicked?.Invoke();
         }
 
         /// <summary>
@@ -224,11 +344,15 @@ namespace LastSignal.StoryCore
             _blipCharCounter = 0;
             _blipNextStep = 2;
             _targetAlpha = 1f;
+            _awaitingAdvance = false;
+            _hintCountedThisLine = false;
+            _showTeachHintThisLine = false;
 
             if (subtitlePanel != null)
             {
                 subtitlePanel.SetActive(true);
             }
+            SetSubtitleRaycasts(true);
 
             if (speakerNameText != null)
             {
@@ -313,6 +437,7 @@ namespace LastSignal.StoryCore
                 _pausedHidden = true;
 
                 if (subtitlePanel != null) subtitlePanel.SetActive(false);
+                SetSubtitleRaycasts(false);
                 if (choicesContainer != null) choicesContainer.gameObject.SetActive(false);
                 if (_fireMissionPanel != null) _fireMissionPanel.SetActive(false);
 
@@ -328,6 +453,7 @@ namespace LastSignal.StoryCore
                 _pausedHidden = false;
 
                 if (subtitlePanel != null) subtitlePanel.SetActive(_savedSubtitleVisibleBeforePause);
+                SetSubtitleRaycasts(_savedSubtitleVisibleBeforePause);
                 if (choicesContainer != null) choicesContainer.gameObject.SetActive(_savedChoicesVisibleBeforePause);
                 if (_fireMissionPanel != null) _fireMissionPanel.SetActive(_savedFireMissionVisibleBeforePause);
 
@@ -513,10 +639,12 @@ namespace LastSignal.StoryCore
             HideFireMissionAssembly();
             HideActionHint();
 
+            _awaitingAdvance = false;
             if (subtitlePanel != null)
             {
                 subtitlePanel.SetActive(false);
             }
+            SetSubtitleRaycasts(false);
         }
 
         public void OnPointerClick(PointerEventData eventData)

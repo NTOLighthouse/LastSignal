@@ -25,6 +25,7 @@ namespace LastSignal.StoryCore
         [SerializeField] private GameObject night2CeilingCrack;
         [SerializeField] private GameObject night2SecondMug;
         [SerializeField] private GameObject leftHandBandageVisual;
+        [SerializeField] private GameObject customBandageObject;
         [SerializeField] private GameObject mapBerezaCrossVisual;
         [SerializeField] private Light kerosenePointLight;
         [SerializeField] private Light roomWarmBounceLight;
@@ -87,6 +88,7 @@ namespace LastSignal.StoryCore
 
             EnsureFrontAudio();
             EnsureRoomAmbientAudio();
+            ApplyBandageVisual(false);
         }
 
         private void Update()
@@ -159,11 +161,8 @@ namespace LastSignal.StoryCore
                 night2SecondMug.SetActive(isNight2OrLater);
             }
 
-            if (leftHandBandageVisual != null)
-            {
-                bool showBandage = stage >= NightStage.Night3 || (flagsState != null && flagsState.LarinInjured);
-                leftHandBandageVisual.SetActive(showBandage);
-            }
+            bool showBandage = stage >= NightStage.Night3 || (flagsState != null && flagsState.LarinInjured);
+            ApplyBandageVisual(showBandage);
 
             if (mapBerezaCrossVisual != null)
             {
@@ -310,13 +309,46 @@ namespace LastSignal.StoryCore
                 keroseneLampFlicker.IntensityMultiplier = 1f;
                 keroseneLampFlicker.AnxiousFlickerMode = true;
             }
-            if (leftHandBandageVisual != null)
-            {
-                leftHandBandageVisual.SetActive(true);
-            }
+            ApplyBandageVisual(true);
             _night3AmbientBoomsActive = true;
             _nextNight3BoomTimer = Random.Range(60f, 90f);
             SetTotalSilence(false);
+        }
+
+        private void ApplyBandageVisual(bool showBandage)
+        {
+            if (customBandageObject != null)
+            {
+                if (leftHandBandageVisual != null)
+                {
+                    leftHandBandageVisual.SetActive(false);
+                }
+                customBandageObject.SetActive(showBandage);
+            }
+            else if (leftHandBandageVisual != null)
+            {
+                leftHandBandageVisual.SetActive(showBandage);
+            }
+        }
+
+        public void ResetToNight1CleanState()
+        {
+            if (_blackoutCoroutine != null)
+            {
+                StopCoroutine(_blackoutCoroutine);
+                _blackoutCoroutine = null;
+            }
+
+            if (_lampIgniteCoroutine != null)
+            {
+                StopCoroutine(_lampIgniteCoroutine);
+                _lampIgniteCoroutine = null;
+            }
+
+            StopNight3ContinuousEffects();
+            _nextWaterDropTimer = 7f;
+            SetTotalSilence(false);
+            ApplyNightStage(NightStage.Night1);
         }
 
         /// <summary>
