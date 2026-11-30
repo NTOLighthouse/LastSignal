@@ -504,6 +504,27 @@ namespace LastSignal.StoryCore
                     continue;
                 }
 
+                // 0E. Жёсткая проверка физического подключения линии перед любой репликой по коммутатору.
+                SubscriberId requiredPort = ResolveRequiredPortForNode(call, current);
+                if (requiredPort != SubscriberId.None && lineRouter != null && !lineRouter.IsPortDamaged(requiredPort))
+                {
+                    if (!lineRouter.IsPortConnected(requiredPort))
+                    {
+                        PauseActiveCallByDisconnect(requiredPort, BuildConnectPortHint(current, requiredPort));
+                        yield return WaitWhilePausedByDisconnect(token);
+                        if (token != _runToken) yield break;
+                    }
+
+                    if (requiredPort == call.subscriberPort)
+                    {
+                        _primaryLineHungUp = false;
+                    }
+                    else
+                    {
+                        _activeSecondaryPort = requiredPort;
+                    }
+                }
+
                 // 1. Показываем субтитры и подгружаем озвучку (explicit voiceClip -> Resources/Voice/{lineId} -> fallback).
                 AudioClip resolvedClip = ResolveVoiceClip(current.voiceClip, current.lineId);
                 bool hasSubtitle = !string.IsNullOrWhiteSpace(current.subtitleText);
@@ -1010,6 +1031,13 @@ namespace LastSignal.StoryCore
             {
                 DialogueChoiceData ch = _visibleChoiceData[_selectedChoiceIndex];
                 ApplyChoiceEffects(ch);
+                if (ch.endingToTrigger != EndingType.None)
+                {
+                    EndingType ending = ch.endingToTrigger;
+                    StopCurrentCall(notifyFinished: false);
+                    OnEndingRequested?.Invoke(ending);
+                    yield break;
+                }
                 onNextResolved?.Invoke(ch.nextNodeId);
                 yield break;
             }
@@ -1063,7 +1091,15 @@ namespace LastSignal.StoryCore
 
             if (token == _runToken)
             {
-                _activeSecondaryPort = port;
+                if (activeCall != null && port == activeCall.subscriberPort)
+                {
+                    _primaryLineHungUp = false;
+                }
+                else
+                {
+                    _activeSecondaryPort = port;
+                }
+
                 if (node.secondaryAmbientClip != null || node.secondaryAmbientProfile != SubscriberAmbientProfile.None)
                 {
                     StartSecondaryAmbient(node.secondaryAmbientClip, node.secondaryAmbientProfile, node.secondaryAmbientVolume);
@@ -1642,10 +1678,12 @@ namespace LastSignal.StoryCore
             string portName = SubscriberIdUtility.ToDisplayName(disconnectedPort);
             string hint = !string.IsNullOrWhiteSpace(customHint)
                 ? customHint
-                : $"Линия разорвана — воткните шнур обратно в «{portName}»";
+                : $"Связь прервана — подключите линию «{portName}» (порт {(int)disconnectedPort})";
 
             subtitleUI?.SetDisconnectedPauseHint(true, hint);
+            lineRouter?.SetPortRemoteHangUp(disconnectedPort, false, playClick: false);
             lineRouter?.SetPortOnPausedHold(disconnectedPort, true);
+            lineRouter?.PlayRelayClick(0.92f, 1.02f);
         }
 
         private void ResumeActiveCallAfterReconnect()
@@ -1850,7 +1888,7 @@ namespace LastSignal.StoryCore
                 else
                 {
                     string neededName = SubscriberIdUtility.ToDisplayName(needed);
-                    subtitleUI?.SetDisconnectedPauseHint(true, $"Линия разорвана — воткните шнур обратно в «{neededName}»");
+                    subtitleUI?.SetDisconnectedPauseHint(true, $"Связь прервана — подключите линию «{neededName}» (порт {(int)needed})");
                 }
                 return;
             }
@@ -1986,6 +2024,10 @@ namespace LastSignal.StoryCore
         {
             if (callerAmbientSource == null) return;
             callerAmbientSource.Stop();
+            if (!call.autoStartWithoutRinging && lineRouter != null && !lineRouter.IsPortConnected(call.subscriberPort))
+            {
+                return;
+            }
             AudioClip clip = call.callerAmbientLoop != null
                 ? call.callerAmbientLoop
                 : ProceduralRadioAudio.GetCallerAmbient(call.proceduralAmbientProfile);
@@ -1996,6 +2038,124 @@ namespace LastSignal.StoryCore
                 callerAmbientSource.volume = call.callerAmbientVolume;
                 callerAmbientSource.Play();
             }
+        }
+
+        private SubscriberId ResolveRequiredPortForNode(CallScenarioAsset call, DialogueNodeData node)
+        {
+            if (_isInScriptedClimax || call == null || node == null)
+            {
+                return SubscriberId.None;
+            }
+
+            if (string.IsNullOrWhiteSpace(node.subtitleText))
+            {
+                return SubscriberId.None;
+            }
+
+            if ((node.berezaClimax != null && node.berezaClimax.enabled) ||
+                node.triggerAddressEndingClimax ||
+                node.triggerKrutoyarShellingClimax ||
+                node.trigger0436ShellingClimax)
+            {
+                return SubscriberId.None;
+            }
+
+            if (IsLarinSpeaker(node.speakerName))
+            {
+                if (TryResolveAddressedSubscriber(node.subtitleText, out SubscriberId addressed))
+                {
+                    return addressed;
+                }
+
+                if (_activeSecondaryPort != SubscriberId.None)
+                {
+                    return _activeSecondaryPort;
+                }
+
+                return !_primaryLineHungUp ? call.subscriberPort : SubscriberId.None;
+            }
+
+            if (TryResolveSpeakerSubscriber(node.speakerName, out SubscriberId speakerPort))
+            {
+                return speakerPort;
+            }
+
+            if (_activeSecondaryPort != SubscriberId.None)
+            {
+                return _activeSecondaryPort;
+            }
+
+            return !_primaryLineHungUp ? call.subscriberPort : SubscriberId.None;
+        }
+
+        private static string BuildConnectPortHint(DialogueNodeData node, SubscriberId requiredPort)
+        {
+            string portName = SubscriberIdUtility.ToDisplayName(requiredPort);
+            int portNum = (int)requiredPort;
+            if (node != null && IsLarinSpeaker(node.speakerName))
+            {
+                return $"Подключите линию «{portName}» (порт {portNum}), чтобы ответить";
+            }
+
+            return $"Связь прервана — подключите линию «{portName}» (порт {portNum})";
+        }
+
+        private static bool IsLarinSpeaker(string speaker)
+        {
+            if (string.IsNullOrWhiteSpace(speaker)) return false;
+            string low = speaker.ToLowerInvariant();
+            return low.Contains("ларин") || low.Contains("маяк");
+        }
+
+        private static bool TryResolveSpeakerSubscriber(string speaker, out SubscriberId port)
+        {
+            port = SubscriberId.None;
+            if (string.IsNullOrWhiteSpace(speaker)) return false;
+            string low = speaker.ToLowerInvariant();
+            if (low.Contains("берёз") || low.Contains("берез") || low.Contains("дёмин") || low.Contains("демин")) { port = SubscriberId.Bereza; return true; }
+            if (low.Contains("сокол") || low.Contains("вельский")) { port = SubscriberId.Sokol2; return true; }
+            if (low.Contains("кобр")) { port = SubscriberId.Kobra; return true; }
+            if (low.Contains("гром") || low.Contains("жаров")) { port = SubscriberId.Grom; return true; }
+            if (low.Contains("ёж") || low.Contains("еж") || low.Contains("костров")) { port = SubscriberId.Yozh; return true; }
+            if (low.Contains("шил") || low.Contains("мальцев")) { port = SubscriberId.Shilo; return true; }
+            if (low.Contains("ромашк") || low.Contains("лисин")) { port = SubscriberId.Romashka; return true; }
+            if (low.Contains("кузниц") || low.Contains("бойко")) { port = SubscriberId.Kuznitsa; return true; }
+            if (low.Contains("якор") || low.Contains("рудой")) { port = SubscriberId.Yakor; return true; }
+            if (low.Contains("топол") || low.Contains("гулько") || low.Contains("зима") ||
+                low.Contains("сорок") || low.Contains("митя") || low.Contains("вера") || low.Contains("скворец"))
+            {
+                port = SubscriberId.OpenChannel;
+                return true;
+            }
+            return false;
+        }
+
+        private static bool TryResolveAddressedSubscriber(string subtitleText, out SubscriberId port)
+        {
+            port = SubscriberId.None;
+            if (string.IsNullOrWhiteSpace(subtitleText)) return false;
+
+            string trimmed = StripKeywordMarkup(subtitleText).TrimStart(' ', '\t', '\r', '\n', '…', '.', '—', '-', '«', '"');
+            string low = trimmed.ToLowerInvariant();
+
+            if (StartsWithCallsign(low, "берёза") || StartsWithCallsign(low, "береза") || StartsWithCallsign(low, "берёзе")) { port = SubscriberId.Bereza; return true; }
+            if (StartsWithCallsign(low, "сокол-2") || StartsWithCallsign(low, "сокол-два") || StartsWithCallsign(low, "соколу-2") || StartsWithCallsign(low, "соколу-два")) { port = SubscriberId.Sokol2; return true; }
+            if (StartsWithCallsign(low, "кобра") || StartsWithCallsign(low, "кобре")) { port = SubscriberId.Kobra; return true; }
+            if (StartsWithCallsign(low, "гром") || StartsWithCallsign(low, "грому")) { port = SubscriberId.Grom; return true; }
+            if (StartsWithCallsign(low, "ёж") || StartsWithCallsign(low, "еж") || StartsWithCallsign(low, "ёжу") || StartsWithCallsign(low, "ежу")) { port = SubscriberId.Yozh; return true; }
+            if (StartsWithCallsign(low, "шило") || StartsWithCallsign(low, "шилу")) { port = SubscriberId.Shilo; return true; }
+            if (StartsWithCallsign(low, "ромашка") || StartsWithCallsign(low, "ромашке")) { port = SubscriberId.Romashka; return true; }
+            if (StartsWithCallsign(low, "кузница") || StartsWithCallsign(low, "кузнице")) { port = SubscriberId.Kuznitsa; return true; }
+            if (StartsWithCallsign(low, "якорь") || StartsWithCallsign(low, "якорю")) { port = SubscriberId.Yakor; return true; }
+            return false;
+        }
+
+        private static bool StartsWithCallsign(string lowerText, string token)
+        {
+            if (!lowerText.StartsWith(token, StringComparison.Ordinal)) return false;
+            if (lowerText.Length == token.Length) return true;
+            char next = lowerText[token.Length];
+            return !char.IsLetterOrDigit(next);
         }
 
         private void StartSecondaryAmbient(AudioClip customClip, SubscriberAmbientProfile profile, float volume)

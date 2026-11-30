@@ -835,7 +835,8 @@ namespace LastSignal.EditorTools
         {
             var c = InitCall("Call_2_7_Soroka_School", "2.7", "2.7. «Сорока»",
                 SubscriberId.OpenChannel, SubscriberAmbientProfile.BasementEchoChildren, 2, 0, isCritical: false);
-            c.allowOverlapWithActiveCall = true;
+            c.allowOverlapWithActiveCall = false;
+            c.requiredCompletedCallId = "2.6";
             c.requiresRadioTuning = true;
             c.randomizeRadioFrequency = true;
             c.radioTuningTolerance = 0.12f;

@@ -3425,6 +3425,59 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1211030885}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &671694733
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 671694734}
+  - component: {fileID: 671694735}
+  m_Layer: 0
+  m_Name: GameMusicController
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &671694734
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 671694733}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &671694735
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 671694733}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0578faaff05d8bb4384c080b67bf76e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LastSignal.Audio.GameMusicController
+  mainThemeClip: {fileID: 8300000, guid: b6d37a0bc9a83724ca1d53b3112178f4, type: 3}
+  menuVolume: 0.28
+  prologueVolume: 0.16
+  prologueSilentVolume: 0.26
+  gameplayVolume: 0.07
+  endingVolume: 0.3
+  duckingMultiplier: 0.45
+  volumeFadeSpeed: 0.18
+  startupFadeInDuration: 1.5
 --- !u!1 &672460531
 GameObject:
   m_ObjectHideFlags: 0
@@ -8430,6 +8483,7 @@ MonoBehaviour:
   night2CeilingCrack: {fileID: 3622489577524886723}
   night2SecondMug: {fileID: 1155222067}
   leftHandBandageVisual: {fileID: 169040595}
+  customBandageObject: {fileID: 0}
   mapBerezaCrossVisual: {fileID: 1167155832}
   kerosenePointLight: {fileID: 1541549382}
   roomWarmBounceLight: {fileID: 907275488}
@@ -12851,6 +12905,10 @@ MonoBehaviour:
   spreadController: {fileID: 0}
   leftHandGrip: {fileID: 1752215011}
   rightHandGrip: {fileID: 452795160}
+  ikPositionSmoothTime: 0.04
+  ikRotationSmoothTime: 0.04
+  fingerBlendSpeed: 18
+  handFollowSharpness: 1
   pickUpBlendSpeed: 6.5
   putDownFollowDuration: 0.52
   putDownBlendSpeed: 4.5
@@ -13865,6 +13923,19 @@ MonoBehaviour:
   positionSmoothTime: 0.16
   weightSmoothTime: 0.26
   rotationSmoothSpeed: 8
+  ikPositionSmoothTime: 0.038
+  ikRotationSmoothTime: 0.045
+  ikWeightSmoothTime: 0.065
+  handFollowSharpness: 1
+  hardSync: 0
+  enableTransferArc: 1
+  transferArcMinDistance: 0.09
+  transferArcHeight: 0.042
+  clampToDeskSurface: 1
+  deskSurfaceClearance: 0.015
+  manualDeskSurfaceY: -999
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffsetEuler: {x: 0, y: 0, z: 0}
   enableHandBreathing: 0
   breathingAmplitude: 0.0025
   clampWristRotation: 0
@@ -13994,6 +14065,86 @@ MonoBehaviour:
   fingerCurlAxis: {x: -1, y: 0, z: 0}
   thumbCurlAxis: {x: -1, y: 0, z: 0}
   poseBlendSpeed: 7
+  fingerBlendSpeed: 16
+  idleBreathAngleDeg: 1.1
+  idleBreathSpeed: 1.15
+  idleProfile:
+    thumb: 0.14
+    index: 0.16
+    middle: 0.22
+    ring: 0.28
+    pinky: 0.34
+    proximalScale: 0.95
+    intermediateScale: 1
+    distalScale: 0.8
+    thumbOpposition: 0.25
+  plugProfile:
+    thumb: 0.3
+    index: 0.34
+    middle: 0.52
+    ring: 0.82
+    pinky: 0.88
+    proximalScale: 1.06
+    intermediateScale: 1
+    distalScale: 0.62
+    thumbOpposition: 0.55
+  radioKnobProfile:
+    thumb: 0.44
+    index: 0.5
+    middle: 0.78
+    ring: 0.86
+    pinky: 0.9
+    proximalScale: 1.06
+    intermediateScale: 1
+    distalScale: 0.6
+    thumbOpposition: 0.65
+  pencilProfile:
+    thumb: 0.5
+    index: 0.56
+    middle: 0.62
+    ring: 0.84
+    pinky: 0.88
+    proximalScale: 1.05
+    intermediateScale: 1
+    distalScale: 0.6
+    thumbOpposition: 0.7
+  bookProfile:
+    thumb: 0.12
+    index: 0.15
+    middle: 0.18
+    ring: 0.22
+    pinky: 0.26
+    proximalScale: 0.92
+    intermediateScale: 0.98
+    distalScale: 0.76
+    thumbOpposition: 0.2
+  letterProfile:
+    thumb: 0.36
+    index: 0.4
+    middle: 0.45
+    ring: 0.65
+    pinky: 0.72
+    proximalScale: 1.04
+    intermediateScale: 1
+    distalScale: 0.64
+    thumbOpposition: 0.5
+  headphonesProfile:
+    thumb: 0.38
+    index: 0.48
+    middle: 0.52
+    ring: 0.54
+    pinky: 0.5
+    proximalScale: 0.98
+    intermediateScale: 1
+    distalScale: 0.82
+    thumbOpposition: 0.45
+  idlePreset: {fileID: 0}
+  pencilPreset: {fileID: 0}
+  plugPreset: {fileID: 0}
+  radioKnobPreset: {fileID: 0}
+  bookPreset: {fileID: 0}
+  letterPreset: {fileID: 0}
+  headphonesPreset: {fileID: 0}
 --- !u!1 &1641567610
 GameObject:
   m_ObjectHideFlags: 0
@@ -15956,6 +16107,19 @@ MonoBehaviour:
   positionSmoothTime: 0.16
   weightSmoothTime: 0.26
   rotationSmoothSpeed: 8
+  ikPositionSmoothTime: 0.038
+  ikRotationSmoothTime: 0.045
+  ikWeightSmoothTime: 0.065
+  handFollowSharpness: 1
+  hardSync: 0
+  enableTransferArc: 1
+  transferArcMinDistance: 0.09
+  transferArcHeight: 0.042
+  clampToDeskSurface: 1
+  deskSurfaceClearance: 0.015
+  manualDeskSurfaceY: -999
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffsetEuler: {x: 0, y: 0, z: 0}
   enableHandBreathing: 0
   breathingAmplitude: 0.0025
   clampWristRotation: 0
@@ -16085,6 +16249,86 @@ MonoBehaviour:
   fingerCurlAxis: {x: -1, y: 0, z: 0}
   thumbCurlAxis: {x: -1, y: 0, z: 0}
   poseBlendSpeed: 7
+  fingerBlendSpeed: 16
+  idleBreathAngleDeg: 1.1
+  idleBreathSpeed: 1.15
+  idleProfile:
+    thumb: 0.14
+    index: 0.16
+    middle: 0.22
+    ring: 0.28
+    pinky: 0.34
+    proximalScale: 0.95
+    intermediateScale: 1
+    distalScale: 0.8
+    thumbOpposition: 0.25
+  plugProfile:
+    thumb: 0.3
+    index: 0.34
+    middle: 0.52
+    ring: 0.82
+    pinky: 0.88
+    proximalScale: 1.06
+    intermediateScale: 1
+    distalScale: 0.62
+    thumbOpposition: 0.55
+  radioKnobProfile:
+    thumb: 0.44
+    index: 0.5
+    middle: 0.78
+    ring: 0.86
+    pinky: 0.9
+    proximalScale: 1.06
+    intermediateScale: 1
+    distalScale: 0.6
+    thumbOpposition: 0.65
+  pencilProfile:
+    thumb: 0.5
+    index: 0.56
+    middle: 0.62
+    ring: 0.84
+    pinky: 0.88
+    proximalScale: 1.05
+    intermediateScale: 1
+    distalScale: 0.6
+    thumbOpposition: 0.7
+  bookProfile:
+    thumb: 0.12
+    index: 0.15
+    middle: 0.18
+    ring: 0.22
+    pinky: 0.26
+    proximalScale: 0.92
+    intermediateScale: 0.98
+    distalScale: 0.76
+    thumbOpposition: 0.2
+  letterProfile:
+    thumb: 0.36
+    index: 0.4
+    middle: 0.45
+    ring: 0.65
+    pinky: 0.72
+    proximalScale: 1.04
+    intermediateScale: 1
+    distalScale: 0.64
+    thumbOpposition: 0.5
+  headphonesProfile:
+    thumb: 0.38
+    index: 0.48
+    middle: 0.52
+    ring: 0.54
+    pinky: 0.5
+    proximalScale: 0.98
+    intermediateScale: 1
+    distalScale: 0.82
+    thumbOpposition: 0.45
+  idlePreset: {fileID: 0}
+  pencilPreset: {fileID: 0}
+  plugPreset: {fileID: 0}
+  radioKnobPreset: {fileID: 0}
+  bookPreset: {fileID: 0}
+  letterPreset: {fileID: 0}
+  headphonesPreset: {fileID: 0}
 --- !u!4 &2141383570 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4050062274595025917, guid: 768caac1ecbf1bb43afe5a021feaf3da, type: 3}
@@ -30688,6 +30932,14 @@ MonoBehaviour:
   gameplaySceneName: SampleScene
   hoverPromptText: "\u041D\u0430\u0434\u0435\u0442\u044C \u043D\u0430\u0443\u0448\u043D\u0438\u043A\u0438"
   fadeDuration: 0.6
+  labelTitleText: "\u041D\u0410\u0427\u0410\u0422\u042C \u0421\u041C\u0415\u041D\u0423"
+  labelIdleSubtext: "\u041D\u0410\u0414\u0415\u0422\u042C \u041D\u0410\u0423\u0428\u041D\u0418\u041A\u0418
+    \xB7 \u041B\u041A\u041C"
+  labelHoverSubtext: "\u041A\u041B\u0418\u041A\u041D\u0418\u0422\u0415 \u041B\u041A\u041C"
+  lightHeightOffset: 0.19
+  lightTowardCameraOffset: 0.08
+  accentLightRange: 0.65
+  accentFadeOutDuration: 0.25
   prologueOverlay: {fileID: 8646347277116947401}
   interactionCamera: {fileID: 0}
   switchboardInteractor: {fileID: 2478873578564704294}
@@ -32309,3 +32561,4 @@ SceneRoots:
   - {fileID: 975239560}
   - {fileID: 1211030885}
   - {fileID: 1375837630}
+  - {fileID: 671694734}

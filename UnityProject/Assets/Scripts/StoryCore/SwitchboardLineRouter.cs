@@ -130,6 +130,11 @@ namespace LastSignal.StoryCore
             return _connectedPortIds.Contains((int)port);
         }
 
+        public bool IsPortDamaged(SubscriberId port)
+        {
+            return _damagedPortIds.Contains((int)port);
+        }
+
         public bool IsPortRinging(SubscriberId port)
         {
             return FindRingingIndex(port) >= 0;
@@ -395,7 +400,10 @@ namespace LastSignal.StoryCore
                 RefreshLampForPort(portId);
 
                 OnAnyPortConnected?.Invoke(subscriber);
-                OnIncomingCallAnswered?.Invoke(answeredCall, subscriber);
+                if (answeredCall != null && answeredCall.subscriberPort == subscriber)
+                {
+                    OnIncomingCallAnswered?.Invoke(answeredCall, subscriber);
+                }
                 return;
             }
 
@@ -458,7 +466,9 @@ namespace LastSignal.StoryCore
         {
             for (int i = 0; i < activeRingingLines.Count; i++)
             {
-                if (activeRingingLines[i].port == port)
+                if (activeRingingLines[i].port == port &&
+                    activeRingingLines[i].call != null &&
+                    activeRingingLines[i].call.subscriberPort == port)
                 {
                     return i;
                 }

@@ -887,8 +887,18 @@ namespace LastSignal.EditorTools
                     remoteHangUpPorts = new List<SubscriberId> { SubscriberId.Yakor },
                     choices = new List<DialogueChoiceData>
                     {
-                        new DialogueChoiceData { choiceText = "Якорь взрывает ровно в пять ноль-ноль.", nextNodeId = "n05_larin" }
+                        new DialogueChoiceData { choiceText = "Якорь взрывает ровно в пять ноль-ноль.", nextNodeId = "n04b_connect_romashka" }
                     }
+                },
+                new DialogueNodeData
+                {
+                    nodeId = "n04b_connect_romashka",
+                    speakerName = string.Empty, subtitleText = string.Empty,
+                    waitAction = DialogueWaitAction.WaitIncomingRingAnswer,
+                    expectedSubscriber = SubscriberId.Romashka,
+                    actionHintText = "Подключите линию «Ромашка» (порт 7), чтобы предупредить",
+                    postLineDelay = 0.1f,
+                    autoNextNodeId = "n05_larin"
                 },
                 new DialogueNodeData
                 {
@@ -1123,20 +1133,33 @@ namespace LastSignal.EditorTools
         private static CallScenarioAsset BuildCall39And310()
         {
             var c = InitCall("Call_3_9_BridgeClimax_AndResolution", "3.9", "3.9–3.10. Кульминация. Слово для моста (04:50)",
-                SubscriberId.Yakor, SubscriberAmbientProfile.HeightWindGunfire, 4, 50, isCritical: true);
-            c.autoStartWithoutRinging = true;
+                SubscriberId.Sokol2, SubscriberAmbientProfile.TypewriterHQ, 4, 50, isCritical: true);
+            c.autoStartWithoutRinging = false;
             c.postCallPauseSeconds = 0f;
             c.entryNodeId = "n01_velsky";
 
             c.nodes = new List<DialogueNodeData>
             {
-                // Сплошной поток голосов без пауз
+                // Каждый абонент звонит на свой порт и ждёт физического подключения шнура
                 new DialogueNodeData
                 {
                     nodeId = "n01_velsky", lineId = "3.9_01_velsky",
                     setClockHour = 4, setClockMinute = 50,
                     speakerName = "ВЕЛЬСКИЙ («Сокол-2»)", speakerColor = VelskyColor,
                     subtitleText = "Маяк, Сокол-два! Танки заречных — четырнадцать-Б, километр до моста! Подрыв немедленно! Немедленно, Маяк! Отметьте… к чёрту время! Рвите!",
+                    hangUpPrimaryLine = true,
+                    postLineDelay = 0.1f,
+                    autoNextNodeId = "n02_ring_yozh"
+                },
+                new DialogueNodeData
+                {
+                    nodeId = "n02_ring_yozh",
+                    speakerName = string.Empty, subtitleText = string.Empty,
+                    waitAction = DialogueWaitAction.WaitIncomingRingAnswer,
+                    expectedSubscriber = SubscriberId.Yozh,
+                    actionHintText = "Мигает «Ёж» (порт 5) — подключите линию",
+                    secondaryAmbientProfile = SubscriberAmbientProfile.WindDistantShots,
+                    secondaryAmbientVolume = 0.24f,
                     postLineDelay = 0.1f,
                     autoNextNodeId = "n02_kostrov"
                 },
@@ -1145,6 +1168,20 @@ namespace LastSignal.EditorTools
                     nodeId = "n02_kostrov", lineId = "3.9_02_kostrov",
                     speakerName = "КОСТРОВ («Ёж»)", speakerColor = KostrovColor,
                     subtitleText = "Маяк! Маяк, Ёж! Мы на дороге, видим мост! Пять минут! Пять минут, слышишь?! Не рвите!",
+                    stopSecondaryAmbient = true,
+                    remoteHangUpPorts = new List<SubscriberId> { SubscriberId.Yozh },
+                    postLineDelay = 0.1f,
+                    autoNextNodeId = "n03_ring_lisina"
+                },
+                new DialogueNodeData
+                {
+                    nodeId = "n03_ring_lisina",
+                    speakerName = string.Empty, subtitleText = string.Empty,
+                    waitAction = DialogueWaitAction.WaitIncomingRingAnswer,
+                    expectedSubscriber = SubscriberId.Romashka,
+                    actionHintText = "Мигает «Ромашка» (порт 7) — подключите линию",
+                    secondaryAmbientProfile = SubscriberAmbientProfile.TrucksCloseGunfire,
+                    secondaryAmbientVolume = 0.24f,
                     postLineDelay = 0.1f,
                     autoNextNodeId = "n03_lisina"
                 },
@@ -1153,6 +1190,22 @@ namespace LastSignal.EditorTools
                     nodeId = "n03_lisina", lineId = "3.9_03_lisina",
                     speakerName = "ЛИСИНА («Ромашка»)", speakerColor = LisinaColor,
                     subtitleText = "Маяк, это Ромашка. Мы у въезда. Две машины. Я не буду вас просить. Я знаю, что вам приказали. Просто знайте, что мы здесь.",
+                    stopSecondaryAmbient = true,
+                    remoteHangUpPorts = new List<SubscriberId> { SubscriberId.Romashka },
+                    postLineDelay = 0.1f,
+                    autoNextNodeId = "n04_ring_gulko"
+                },
+                new DialogueNodeData
+                {
+                    nodeId = "n04_ring_gulko",
+                    conditionRequiredFlag = StoryFlag.TopolSaved,
+                    skipToNodeId = "n05_ring_yakor",
+                    speakerName = string.Empty, subtitleText = string.Empty,
+                    waitAction = DialogueWaitAction.WaitIncomingRingAnswer,
+                    expectedSubscriber = SubscriberId.OpenChannel,
+                    actionHintText = "Мигает общая частота (порт 10) — подключите «Тополь»",
+                    secondaryAmbientProfile = SubscriberAmbientProfile.HeightWindGunfire,
+                    secondaryAmbientVolume = 0.24f,
                     postLineDelay = 0.1f,
                     autoNextNodeId = "n04_gulko"
                 },
@@ -1160,9 +1213,23 @@ namespace LastSignal.EditorTools
                 {
                     nodeId = "n04_gulko", lineId = "3.9_04_gulko",
                     conditionRequiredFlag = StoryFlag.TopolSaved,
-                    skipToNodeId = "n05_rudoi_decision",
+                    skipToNodeId = "n05_ring_yakor",
                     speakerName = "ГУЛЬКО («Тополь»)", speakerColor = GulkoColor,
                     subtitleText = "Маяк, сынок! Тополь! Мы последние идём, заслон держим! Ты нас раз вытащил — не бери грех, если не выйдет. Рви, когда надо!",
+                    stopSecondaryAmbient = true,
+                    remoteHangUpPorts = new List<SubscriberId> { SubscriberId.OpenChannel },
+                    postLineDelay = 0.1f,
+                    autoNextNodeId = "n05_ring_yakor"
+                },
+                new DialogueNodeData
+                {
+                    nodeId = "n05_ring_yakor",
+                    speakerName = string.Empty, subtitleText = string.Empty,
+                    waitAction = DialogueWaitAction.WaitIncomingRingAnswer,
+                    expectedSubscriber = SubscriberId.Yakor,
+                    actionHintText = "Мигает «Якорь» (порт 9) — подключите линию",
+                    secondaryAmbientProfile = SubscriberAmbientProfile.BridgeWaterMetal,
+                    secondaryAmbientVolume = 0.24f,
                     postLineDelay = 0.1f,
                     autoNextNodeId = "n05_rudoi_decision"
                 },
@@ -1210,7 +1277,21 @@ namespace LastSignal.EditorTools
                     speakerName = "РУДОЙ («Якорь»)", speakerColor = RudoiColor,
                     subtitleText = "Есть рассвет.",
                     roomEffect = RoomEventEffect.BridgeExplosion,
+                    stopSecondaryAmbient = true,
+                    remoteHangUpPorts = new List<SubscriberId> { SubscriberId.Yakor },
                     postLineDelay = 3.2f,
+                    autoNextNodeId = "n_optA_ring_yozh"
+                },
+                new DialogueNodeData
+                {
+                    nodeId = "n_optA_ring_yozh",
+                    speakerName = string.Empty, subtitleText = string.Empty,
+                    waitAction = DialogueWaitAction.WaitIncomingRingAnswer,
+                    expectedSubscriber = SubscriberId.Yozh,
+                    actionHintText = "Мигает «Ёж» (порт 5) — подключите линию",
+                    secondaryAmbientProfile = SubscriberAmbientProfile.WindDistantShots,
+                    secondaryAmbientVolume = 0.24f,
+                    postLineDelay = 0.1f,
                     autoNextNodeId = "n_optA_kostrov1"
                 },
                 new DialogueNodeData
@@ -1363,6 +1444,8 @@ namespace LastSignal.EditorTools
                     speakerName = "ВЕЛЬСКИЙ («Сокол-2»)", speakerColor = VelskyColor,
                     subtitleText = "Маяк. Мост у заречных. Танки идут на Крутояр. На вас. Между ними и Узловой — никого.",
                     roomEffect = RoomEventEffect.TankTreadsOverhead,
+                    stopSecondaryAmbient = true,
+                    remoteHangUpPorts = new List<SubscriberId> { SubscriberId.Yakor },
                     autoNextNodeId = "n310_fail_choice_hub"
                 },
                 new DialogueNodeData
@@ -1370,7 +1453,7 @@ namespace LastSignal.EditorTools
                     nodeId = "n310_fail_choice_hub",
                     speakerName = string.Empty, subtitleText = string.Empty,
                     waitAction = DialogueWaitAction.WaitOutgoingPortChoice,
-                    actionHintText = "Горит одна лампа — «Гром». Подключите «Гром» или снимите наушники",
+                    actionHintText = "Горит одна лампа — «Гром». Подключите «Гром» (порт 4) или снимите наушники",
                     outgoingPortRoutes = new List<OutgoingPortRouteData>
                     {
                         new OutgoingPortRouteData
@@ -1381,7 +1464,6 @@ namespace LastSignal.EditorTools
                     },
                     choices = new List<DialogueChoiceData>
                     {
-                        new DialogueChoiceData { choiceText = "Вызвать «Гром»: огонь по квадрату 12-Б", nextNodeId = "n310_fire_larin1" },
                         new DialogueChoiceData { choiceText = "Снять наушники.", endingToTrigger = EndingType.Silence }
                     }
                 },

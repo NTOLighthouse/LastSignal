@@ -382,7 +382,7 @@ MonoBehaviour:
     choices:
     - choiceText: "\u042F\u043A\u043E\u0440\u044C \u0432\u0437\u0440\u044B\u0432\u0430\u0435\u0442
         \u0440\u043E\u0432\u043D\u043E \u0432 \u043F\u044F\u0442\u044C \u043D\u043E\u043B\u044C-\u043D\u043E\u043B\u044C."
-      nextNodeId: n05_larin
+      nextNodeId: n04b_connect_romashka
       requiredKeywordId: 
       showLockedWhenMissingKeyword: 0
       requiredFlag: 0
@@ -392,6 +392,66 @@ MonoBehaviour:
       logbookNoteToAdd: 
       endingToTrigger: 0
     autoNextNodeId: 
+  - nodeId: n04b_connect_romashka
+    lineId: 
+    speakerName: 
+    speakerColor: {r: 0.96, g: 0.78, b: 0.44, a: 1}
+    isItalic: 0
+    subtitleText: 
+    voiceClip: {fileID: 0}
+    fallbackDuration: 0
+    preLineDelay: 0
+    postLineDelay: 0.1
+    setClockHour: -1
+    setClockMinute: -1
+    conditionRequiredFlag: 0
+    conditionForbiddenFlag: 0
+    skipToNodeId: 
+    waitAction: 10
+    expectedSubscriber: 7
+    requiredKeywordIds: []
+    actionHintText: "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u043B\u0438\u043D\u0438\u044E \xAB\u0420\u043E\u043C\u0430\u0448\u043A\u0430\xBB (\u043F\u043E\u0440\u0442 7), \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0434\u0438\u0442\u044C"
+    wrongPortHintText: 
+    requirePrimaryConnectedForPatch: 0
+    outgoingPortRoutes: []
+    actionWindowSeconds: 0
+    shareActionWindowTimer: 0
+    timeoutNextNodeId: 
+    secondaryAmbientProfile: 0
+    secondaryAmbientClip: {fileID: 0}
+    secondaryAmbientVolume: 0.28
+    remoteHangUpPorts: 
+    hangUpPrimaryLine: 0
+    stopSecondaryAmbient: 0
+    fireMissionSuccessNodeId: 
+    fireMissionFailureNodeId: 
+    fireMissionVoiceVariants: []
+    berezaClimax:
+      enabled: 0
+      shellWhistleClip: {fileID: 0}
+      impactAndCrackleClip: {fileID: 0}
+      deminCutOffLineId: 1.6_07_demin
+      deminCutOffClip: {fileID: 0}
+      whiteNoiseClip: {fileID: 0}
+      whistleDuration: 1.1
+      whiteNoiseDuration: 1.7
+      absoluteSilenceDuration: 10
+      allLampsBlinkDuration: 3
+    triggerAddressEndingClimax: 0
+    addressEndingZimaLineId: 2.9_04_zima
+    addressEndingZimaClip: {fileID: 0}
+    triggerKrutoyarShellingClimax: 0
+    trigger0436ShellingClimax: 0
+    choiceTimeoutSeconds: 0
+    choiceTimeoutNextNodeId: 
+    choiceTimeoutHintPrefix: 
+    logbookNoteToAdd: 
+    flagToSet: 0
+    flagValue: 1
+    roomEffect: 0
+    endingToTrigger: 0
+    choices: []
+    autoNextNodeId: n05_larin
   - nodeId: n05_larin
     lineId: 3.6_04_larin
     speakerName: "\u041B\u0410\u0420\u0418\u041D (\xAB\u041C\u0430\u044F\u043A\xBB)"

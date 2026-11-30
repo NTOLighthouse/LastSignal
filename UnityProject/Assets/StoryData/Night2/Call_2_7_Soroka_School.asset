@@ -28,11 +28,11 @@ MonoBehaviour:
   distantExplosionMidPostCallPause: 0
   patienceOverrideSeconds: 30
   isStoryCritical: 0
-  allowOverlapWithActiveCall: 1
+  allowOverlapWithActiveCall: 0
   autoStartWithoutRinging: 0
   requiredFlag: 0
   forbiddenFlag: 0
-  requiredCompletedCallId: 
+  requiredCompletedCallId: 2.6
   requiresRadioTuning: 1
   randomizeRadioFrequency: 1
   targetRadioFrequency01: 0.65

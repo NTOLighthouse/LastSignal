@@ -633,6 +633,12 @@ namespace LastSignal.StoryCore
                     continue;
                 }
 
+                // Не запускаем перекрывающий звонок на порт, в который уже воткнут шнур (чтобы не авто-ответить и не увести в очередь).
+                if (activeLines > 0 && lineRouter.IsPortConnected(candidate.subscriberPort))
+                {
+                    continue;
+                }
+
                 float patience = candidate.patienceOverrideSeconds < 0f
                     ? 0f
                     : (candidate.patienceOverrideSeconds > 0f ? candidate.patienceOverrideSeconds : _currentSchedule.defaultPatienceSeconds);
@@ -695,7 +701,12 @@ namespace LastSignal.StoryCore
 
         private void HandleIncomingCallAnswered(CallScenarioAsset call, SubscriberId port)
         {
-            if (call == null)
+            if (call == null || call.subscriberPort != port)
+            {
+                return;
+            }
+
+            if (lineRouter != null && !lineRouter.IsPortConnected(port))
             {
                 return;
             }
@@ -807,10 +818,29 @@ namespace LastSignal.StoryCore
                 return;
             }
 
-            CallScenarioAsset next = _answeredCallQueue.Dequeue();
-            if (next != null)
+            while (_answeredCallQueue.Count > 0)
             {
+                CallScenarioAsset next = _answeredCallQueue.Dequeue();
+                if (next == null)
+                {
+                    continue;
+                }
+
+                // Жёсткая проверка физического подключения линии: если штекер уже выдернут,
+                // возвращаем звонок в мигание на его собственный порт, а не запускаем без шнура!
+                if (!next.autoStartWithoutRinging && lineRouter != null && !lineRouter.IsPortConnected(next.subscriberPort))
+                {
+                    float patience = next.patienceOverrideSeconds < 0f
+                        ? 0f
+                        : (next.patienceOverrideSeconds > 0f
+                            ? next.patienceOverrideSeconds
+                            : (_currentSchedule != null ? _currentSchedule.defaultPatienceSeconds : 30f));
+                    lineRouter.BeginIncomingRing(next, patience);
+                    continue;
+                }
+
                 dialogueRunner.StartCall(next);
+                return;
             }
         }
 
