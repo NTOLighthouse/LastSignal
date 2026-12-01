@@ -75,6 +75,13 @@ namespace LastSignal.StoryCore
         public event Action OnContinueRequested;
         public event Action OnRestartRequested;
 
+        public bool IsOverlayActive =>
+            _activeCoroutine != null ||
+            _isHoldingOpaqueBlack ||
+            (overlayRoot != null && overlayRoot.activeInHierarchy) ||
+            (_journalSheetRoot != null && _journalSheetRoot.activeInHierarchy) ||
+            (summaryGroup != null && summaryGroup.activeInHierarchy);
+
         private void Awake()
         {
             if (restartButton != null)

@@ -53,6 +53,7 @@ namespace LastSignal.StoryCore
 
         public NightScheduleAsset CurrentSchedule => _currentSchedule;
         public bool IsNightRunning => nightRunning;
+        public bool IsEndingTriggered => _endingTriggered;
 
         public event Action<NightScheduleAsset> OnNightStarted;
         public event Action<NightScheduleAsset> OnNightCompleted;

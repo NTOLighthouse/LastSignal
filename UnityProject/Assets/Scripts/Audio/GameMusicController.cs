@@ -34,7 +34,7 @@ namespace LastSignal.Audio
         [SerializeField, Range(0f, 1f)] private float menuVolume = 0.28f;
 
         [Tooltip("Громкость во время пролога, если у письма есть озвучка.")]
-        [SerializeField, Range(0f, 1f)] private float prologueVolume = 0.16f;
+        [SerializeField, Range(0f, 1f)] private float prologueVolume = 0.11f;
 
         [Tooltip("Громкость во время пролога, если озвучки нет.")]
         [SerializeField, Range(0f, 1f)] private float prologueSilentVolume = 0.26f;
@@ -71,6 +71,7 @@ namespace LastSignal.Audio
         private float _currentBaseVolume;
         private float _startupFadeElapsed;
         private bool _isMenuScene;
+        private float _overrideFadeSpeed = -1f;
 
         // Кэш ссылок на контроллеры текущей сцены (обновляется при смене сцены)
         private Component _prologueOverlay;
@@ -138,6 +139,7 @@ namespace LastSignal.Audio
             }
 
             _instance._manualState = state;
+            _instance._overrideFadeSpeed = -1f;
         }
 
         /// <summary>
@@ -159,6 +161,35 @@ namespace LastSignal.Audio
             }
 
             _instance._isDucked = ducked;
+        }
+
+        /// <summary>
+        /// Плавно уводит громкость музыки в 0 за указанную длительность и переводит контроллер в режим Muted.
+        /// </summary>
+        public static void FadeOutAndMute(float durationSeconds)
+        {
+            if (_instance == null)
+            {
+                return;
+            }
+
+            _instance._manualState = MusicVolumeState.Muted;
+            float dur = Mathf.Max(0.05f, durationSeconds);
+            float current = _instance._audioSource != null
+                ? Mathf.Max(_instance._currentBaseVolume, _instance._audioSource.volume)
+                : _instance._currentBaseVolume;
+            _instance._overrideFadeSpeed = Mathf.Max(_instance.volumeFadeSpeed, (current + 0.02f) / dur);
+        }
+
+        /// <summary>
+        /// Разрешает или запрещает музыке продолжать звучать/затухать при активном AudioListener.pause (пауза / выход).
+        /// </summary>
+        public static void SetIgnoreListenerPause(bool ignore)
+        {
+            if (_instance != null && _instance._audioSource != null)
+            {
+                _instance._audioSource.ignoreListenerPause = ignore;
+            }
         }
 
         private void Awake()
@@ -225,6 +256,11 @@ namespace LastSignal.Audio
             {
                 _manualState = MusicVolumeState.Auto;
                 _isDucked = false;
+                _overrideFadeSpeed = -1f;
+                if (_audioSource != null)
+                {
+                    _audioSource.ignoreListenerPause = false;
+                }
             }
 
             HandleSceneContext(scene);
@@ -253,7 +289,12 @@ namespace LastSignal.Audio
                 targetVolume *= duckingMultiplier;
             }
 
-            _currentBaseVolume = Mathf.MoveTowards(_currentBaseVolume, targetVolume, volumeFadeSpeed * dt);
+            float activeFadeSpeed = _overrideFadeSpeed > 0f ? _overrideFadeSpeed : volumeFadeSpeed;
+            _currentBaseVolume = Mathf.MoveTowards(_currentBaseVolume, targetVolume, activeFadeSpeed * dt);
+            if (_overrideFadeSpeed > 0f && Mathf.Abs(_currentBaseVolume - targetVolume) <= 0.0005f)
+            {
+                _overrideFadeSpeed = -1f;
+            }
 
             float startupFactor = 1f;
             if (_startupFadeElapsed < startupFadeInDuration)

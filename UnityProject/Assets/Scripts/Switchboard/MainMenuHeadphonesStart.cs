@@ -86,6 +86,30 @@ namespace LastSignal.SwitchboardSystem
         private float _hoverBlend;
         private float _animTime;
 
+        public bool IsTransitioning => _isTransitioning;
+
+        /// <summary>
+        /// Блокирует клики по наушникам и плавно скрывает их плашку и акцентный свет (например, при выходе через лампу).
+        /// </summary>
+        public void SuppressForExit(float customFadeDuration = 0.2f)
+        {
+            if (_isTransitioning)
+            {
+                return;
+            }
+
+            _isTransitioning = true;
+            _isHovered = false;
+            SetOutlineVisible(false);
+            accentFadeOutDuration = Mathf.Max(0.05f, customFadeDuration);
+
+            if (_accentFadeRoutine != null)
+            {
+                StopCoroutine(_accentFadeRoutine);
+            }
+            _accentFadeRoutine = StartCoroutine(FadeOutAccentRoutine());
+        }
+
         private void Awake()
         {
             if (interactionCamera == null)

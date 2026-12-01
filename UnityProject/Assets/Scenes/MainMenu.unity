@@ -27989,6 +27989,7 @@ GameObject:
   - component: {fileID: 5422762711087593772}
   - component: {fileID: 140360327832784485}
   - component: {fileID: 8706609848257011338}
+  - component: {fileID: 8706609848257011339}
   m_Layer: 0
   m_Name: Lamp_Reservoir.001
   m_TagString: Untagged
@@ -31210,6 +31211,24 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8706609848257011339
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7139102784041088049}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d202f6d71298724ba7a814964cb4d26, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
+  maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
+  outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
+  outlineColor: {r: 0.898, g: 0.604, b: 0.22, a: 0.85}
+  outlineWidth: 0.0024
 --- !u!23 &8707193752901279238
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -31402,6 +31421,7 @@ GameObject:
   - component: {fileID: 6050900495951862749}
   - component: {fileID: 1300345767751015054}
   - component: {fileID: 5282611477683178861}
+  - component: {fileID: 8808827692574113582}
   m_Layer: 0
   m_Name: Lamp_Burner.001
   m_TagString: Untagged
@@ -31409,6 +31429,24 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &8808827692574113582
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8808827692574113581}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d202f6d71298724ba7a814964cb4d26, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MeshOutlineHighlighter
+  maskMaterialTemplate: {fileID: 2100000, guid: 3a260eb7263f35b4cb695fa9025c3452, type: 2}
+  outlineMaterialTemplate: {fileID: 2100000, guid: c8f6c156a7d0e8a40b21dd20618ec1d1, type: 2}
+  maskShader: {fileID: 4800000, guid: 5b5808fdd1dc92f4594ec2cb4ee67c55, type: 3}
+  outlineShader: {fileID: 4800000, guid: 462e52c7dcadef44cb71cadc6051446b, type: 3}
+  outlineColor: {r: 0.898, g: 0.604, b: 0.22, a: 0.85}
+  outlineWidth: 0.0024
 --- !u!4 &8816547346954039569
 Transform:
   m_ObjectHideFlags: 0
@@ -31783,6 +31821,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7243798528377422673}
+  - component: {fileID: 8859609409633190680}
+  - component: {fileID: 8859609409633190679}
   m_Layer: 0
   m_Name: OilLamp_Root.001
   m_TagString: Untagged
@@ -31790,6 +31830,61 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &8859609409633190679
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8859609409633190678}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33a4b822c17518946a7c6036976b1210, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LastSignal.SwitchboardSystem.MainMenuLampExit
+  labelTitleText: "\u0412\u042B\u0419\u0422\u0418 \u0418\u0417 \u0418\u0413\u0420\u042B"
+  labelSubtext: "\u041F\u041E\u0413\u0410\u0421\u0418\u0422\u042C \u041B\u0410\u041C\u041F\u0423
+    \xB7 \u041B\u041A\u041C"
+  labelHeightOffset: 0.055
+  exitDuration: 0.85
+  allowEscapeKey: 1
+  hoverRimLightIntensity: 0.55
+  hoverRimLightRange: 0.55
+  keroseneLampFlicker: {fileID: 1522202834}
+  lampLight: {fileID: 1541549382}
+  headphonesStart: {fileID: 8646347277116947400}
+  prologueOverlay: {fileID: 8646347277116947401}
+  interactionCamera: {fileID: 330585545}
+  cameraLook: {fileID: 330585548}
+  switchboardInteractor: {fileID: 2478873578564704294}
+  raycastMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  maxRayDistance: 12
+  audioSource: {fileID: 0}
+  extinguishSfx: {fileID: 0}
+  sfxVolume: 0.65
+--- !u!65 &8859609409633190680
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8859609409633190678}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.16166037, y: 0.16117847, z: 0.21386743}
+  m_Center: {x: -0.043407574, y: 0.06621384, z: 0.1081481}
 --- !u!33 &8867854906061964182
 MeshFilter:
   m_ObjectHideFlags: 0

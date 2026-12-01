@@ -464,6 +464,12 @@ namespace LastSignal.SwitchboardSystem
                 return ReticleState.Hover;
             }
 
+            if (hitT.GetComponentInParent<MainMenuHeadphonesStart>() != null ||
+                hitT.GetComponentInParent<MainMenuLampExit>() != null)
+            {
+                return ReticleState.Hover;
+            }
+
             return !string.IsNullOrEmpty(hoverText) ? ReticleState.Hover : ReticleState.Idle;
         }
 

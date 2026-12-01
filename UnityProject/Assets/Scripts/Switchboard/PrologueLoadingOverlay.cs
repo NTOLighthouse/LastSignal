@@ -1,4 +1,5 @@
 using System.Collections;
+using LastSignal.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,13 +11,28 @@ using UnityEngine.InputSystem;
 namespace LastSignal.SwitchboardSystem
 {
     /// <summary>
-    /// Экран-заставка с письмом и фоновой загрузкой SampleScene в стиле Metro 2033.
+    /// Экран-заставка с письмом Матвея и фоновой загрузкой SampleScene.
     /// - При старте MainMenu.unity строго скрыт (alpha = 0, blocksRaycasts = false, interactable = false).
-    /// - Полностью проходится мышью (ЛКМ в любую точку экрана); Space / Enter — дублёры.
-    /// - Параллельно загружает целевую сцену через SceneManager.LoadSceneAsync с allowSceneActivation = false.
+    /// - Оформлен как лист состаренной бумаги с тёмно-коричневыми чернилами и курсивом (кириллица без потерь).
+    /// - Проигрывает озвучку Resources/Audio/LarinPrologueLetter, приглушая фоновую музыку на время речи.
+    /// - Позволяет спокойно дослушать письмо до конца (~58с) либо в любой момент нажать ЛКМ / Пробел,
+    ///   корректно останавливая озвучку и переходя в смену.
     /// </summary>
     public sealed class PrologueLoadingOverlay : MonoBehaviour
     {
+        private const string DefaultHeaderTitle = "УЗЕЛ «МАЯК» · ПИСЬМО ДОМОЙ";
+        private const string DefaultVoiceResourcePath = "Audio/LarinPrologueLetter";
+        private const string DefaultReadyPrompt = "Нажмите ЛКМ или Пробел, чтобы начать смену";
+
+        private const string DefaultGddLetterText =
+            "Мама, Тоня, это я. Пишу из подвала, не пугайтесь: подвал почтовый, так что адрес у меня теперь вполне приличный.\n" +
+            "Я связист. Сижу и соединяю тех, кому надо поговорить друг с другом. Это не страшно. Страшно — ошибиться.\n\n" +
+            "Расскажу, как тут всё устроено, чтобы вы не выдумывали. На нашем участке было шесть узлов связи. Заречные научились находить их по голосу: пока ты говоришь в эфир, они слушают и уточняют, где ты сидишь, а потом туда приходит снаряд. За эту неделю они выбили четыре узла. Люди там были хорошие. Я их не знал.\n\n" +
+            "Остались двое: центральная «Берёза», там сержант Дёмин, и мы — запасной узел «Маяк». Нас в списках у заречных нет: подвал три недели молчал, пока меня не прислали. Мне сказали: говори коротко и по делу — и не найдут.\n\n" +
+            "Вот и вся история. Других связистов на участке нет. Если что-то будет непонятно, спросить мне будет не у кого, кроме сержанта по эфиру, да и тот, говорят, любит поболтать. Поэтому я записываю всё, что слышу, и запоминаю голоса. Голоса — это почти всё, что у меня есть.\n\n" +
+            "Не волнуйтесь. У меня есть лампа, кружка и чай. Чай, правда, один кипяток.\n" +
+            "Тоня, береги маму. Целую. Матвей.";
+
         [Header("Фон и оформление")]
         [SerializeField] private Texture2D prologueArt;
         [SerializeField] private string resourcesArtPath = "UI/PrologueBg";
@@ -25,31 +41,25 @@ namespace LastSignal.SwitchboardSystem
         [SerializeField, Min(0.1f)] private float inputLockDuration = 1.0f;
 
         [Header("Текст письма (редактируется в Inspector)")]
-        [SerializeField] private string headerTitle = "НОЧЬ ПЕРВАЯ • УЗЕЛ СВЯЗИ «МАЯК»";
-        [TextArea(6, 14)]
-        [SerializeField] private string prologueText =
-            "Крутояр, декабрь. Третью неделю за стенами только метель и помехи.\n\n" +
-            "После аварии на магистрали старый почтовый подвал остался единственным живым узлом на десятки километров. " +
-            "Сменщик так и не пришёл — значит, до рассвета на линии снова я.\n\n" +
-            "В журнале позывные, на столе пара шнуров, в наушниках — холодный шум эфира. " +
-            "Кто-то обязательно выйдет на связь. Главное — не ошибиться, кого соединять.";
+        [SerializeField] private string headerTitle = DefaultHeaderTitle;
+        [TextArea(10, 20)]
+        [SerializeField] private string prologueText = DefaultGddLetterText;
 
-        [SerializeField, Min(5f)] private float charsPerSecond = 34f;
         [SerializeField] private string nodeCaption = "УЗЕЛ «МАЯК» • КРУТОЯР";
         [SerializeField] private string loadingStatusText = "ПОДКЛЮЧЕНИЕ ЛИНИИ...";
-        [SerializeField] private string readyPromptText = "НАЖМИТЕ ЛКМ ИЛИ ПРОБЕЛ, ЧТОБЫ НАЧАТЬ СМЕНУ";
+        [SerializeField] private string readyPromptText = DefaultReadyPrompt;
 
         [Header("Озвучка и звук эфира")]
         [SerializeField] private AudioClip prologueVoiceClip;
-        [SerializeField] private string resourcesVoicePath = "Voice/prologue_letter";
-        [SerializeField, Range(0f, 1f)] private float voiceVolume = 0.90f;
-        [SerializeField, Range(0f, 0.3f)] private float radioStaticVolume = 0.055f;
-        [SerializeField, Range(0f, 0.3f)] private float typewriterTickVolume = 0.06f;
+        [SerializeField] private string resourcesVoicePath = DefaultVoiceResourcePath;
+        [SerializeField, Range(0f, 1f)] private float voiceVolume = 0.96f;
+        [SerializeField, Range(0f, 0.3f)] private float radioStaticVolume = 0.035f;
 
         private Canvas _canvas;
         private CanvasGroup _rootGroup;
         private RawImage _artImage;
         private RectTransform _artRect;
+        private TextMeshProUGUI _titleTmp;
         private TextMeshProUGUI _bodyTmp;
         private TextMeshProUGUI _statusTmp;
         private Image _amberDot;
@@ -57,40 +67,56 @@ namespace LastSignal.SwitchboardSystem
 
         private Texture2D _leftGradTex;
         private Texture2D _bottomAmberTex;
+        private Texture2D _paperTex;
         private AudioSource _voiceSource;
         private AudioSource _staticSource;
-        private AudioSource _tickSource;
         private AudioClip _proceduralStaticClip;
-        private AudioClip _proceduralTickClip;
 
         private AsyncOperation _loadOp;
         private bool _isRunning;
         private bool _isFinishing;
-        private bool _typingCompleted;
+        private bool _voiceStarted;
+        private bool _voiceFinishedRestoredMusic;
         private float _elapsedSinceOpen;
-        private Coroutine _typingCoroutine;
 
-        private static readonly Color BaseBlack = new Color(0.027f, 0.024f, 0.020f, 1f);     // #070605
-        private static readonly Color AmberColor = new Color(0.898f, 0.604f, 0.220f, 1f);    // #E59A38
-        private static readonly Color LetterTextColor = new Color(0.910f, 0.871f, 0.784f, 1f); // #E8DEC8
+        public bool IsRunning => _isRunning;
+
+        private static readonly Color BaseBlack = new Color(0.027f, 0.024f, 0.020f, 1f);        // #070605
+        private static readonly Color AmberColor = new Color(0.898f, 0.604f, 0.220f, 1f);       // #E59A38
         private static readonly Color MutedLineColor = new Color(0.55f, 0.52f, 0.46f, 0.42f);
+
+        // Палитра листа состаренной бумаги и чернил
+        private static readonly Color PaperCenterColor = new Color(0.937f, 0.894f, 0.808f, 1f); // #EFE4CE
+        private static readonly Color PaperEdgeColor = new Color(0.902f, 0.843f, 0.725f, 1f);   // #E6D7B9
+        private static readonly Color PaperOuterFrame = new Color(0.59f, 0.48f, 0.34f, 0.88f);
+        private static readonly Color PaperInnerFrame = new Color(0.32f, 0.24f, 0.16f, 0.30f);
+        private static readonly Color PaperShadowColor = new Color(0.02f, 0.014f, 0.008f, 0.62f);
+        private static readonly Color InkDarkBrown = new Color(0.137f, 0.106f, 0.082f, 1f);     // #231B15
+        private static readonly Color InkHeaderBrown = new Color(0.33f, 0.23f, 0.14f, 0.95f);
 
         private void Awake()
         {
+            NormalizeLegacySerializedFields();
             BuildOverlayHierarchy();
             SetHiddenImmediate();
         }
 
+        private void OnDisable()
+        {
+            StopAllPrologueAudioImmediate();
+        }
+
         private void OnDestroy()
         {
+            StopAllPrologueAudioImmediate();
             if (_leftGradTex != null) Destroy(_leftGradTex);
             if (_bottomAmberTex != null) Destroy(_bottomAmberTex);
+            if (_paperTex != null) Destroy(_paperTex);
             if (_proceduralStaticClip != null) Destroy(_proceduralStaticClip);
-            if (_proceduralTickClip != null) Destroy(_proceduralTickClip);
         }
 
         /// <summary>
-        /// Запускает экран-заставку с письмом и фоновой загрузкой целевой сцены.
+        /// Запускает экран-заставку с письмом Матвея, озвучкой и фоновой загрузкой целевой сцены.
         /// </summary>
         public void BeginPrologue(string targetSceneName)
         {
@@ -99,6 +125,8 @@ namespace LastSignal.SwitchboardSystem
                 return;
             }
 
+            NormalizeLegacySerializedFields();
+
             if (_canvas == null)
             {
                 BuildOverlayHierarchy();
@@ -106,7 +134,8 @@ namespace LastSignal.SwitchboardSystem
 
             _isRunning = true;
             _isFinishing = false;
-            _typingCompleted = false;
+            _voiceStarted = false;
+            _voiceFinishedRestoredMusic = false;
             _elapsedSinceOpen = 0f;
 
             Cursor.lockState = CursorLockMode.None;
@@ -124,9 +153,14 @@ namespace LastSignal.SwitchboardSystem
                 _finalBlackCurtain.color = new Color(0f, 0f, 0f, 0f);
             }
 
+            if (_titleTmp != null)
+            {
+                _titleTmp.text = headerTitle;
+            }
+
             if (_bodyTmp != null)
             {
-                _bodyTmp.text = string.Empty;
+                _bodyTmp.text = prologueText ?? DefaultGddLetterText;
             }
 
             if (_statusTmp != null)
@@ -146,7 +180,7 @@ namespace LastSignal.SwitchboardSystem
                 }
             }
 
-            StartCoroutine(FadeInAndRunRoutine());
+            StartCoroutine(FadeInRoutine());
         }
 
         private void Update()
@@ -159,11 +193,18 @@ namespace LastSignal.SwitchboardSystem
             float dt = Time.unscaledDeltaTime;
             _elapsedSinceOpen += dt;
 
-            // Ken Burns: мягкий наезд фона 1.00 -> 1.05 за 18 секунд
+            // Если озвучка письма закончилась, пока игрок ещё на экране пролога — возвращаем нормальную громкость музыки.
+            if (_voiceStarted && !_voiceFinishedRestoredMusic && _voiceSource != null && !_voiceSource.isPlaying && _elapsedSinceOpen > 1.5f)
+            {
+                _voiceFinishedRestoredMusic = true;
+                GameMusicController.SetState(MusicVolumeState.PrologueSilent);
+            }
+
+            // Ken Burns: мягкий наезд фона 1.00 -> 1.06 за время прослушивания письма (~58с)
             if (_artRect != null)
             {
-                float kb = Mathf.Clamp01(_elapsedSinceOpen / 18f);
-                float scale = Mathf.Lerp(1.00f, 1.05f, kb);
+                float kb = Mathf.Clamp01(_elapsedSinceOpen / 58f);
+                float scale = Mathf.Lerp(1.00f, 1.06f, kb);
                 _artRect.localScale = new Vector3(scale, scale, 1f);
             }
 
@@ -181,7 +222,7 @@ namespace LastSignal.SwitchboardSystem
                 if (sceneReady)
                 {
                     _statusTmp.text = readyPromptText;
-                    float promptPulse = 0.65f + 0.35f * (0.5f + 0.5f * Mathf.Sin(_elapsedSinceOpen * 2.8f));
+                    float promptPulse = 0.68f + 0.32f * (0.5f + 0.5f * Mathf.Sin(_elapsedSinceOpen * 2.6f));
                     _statusTmp.color = new Color(AmberColor.r, AmberColor.g, AmberColor.b, promptPulse);
                 }
                 else
@@ -197,20 +238,13 @@ namespace LastSignal.SwitchboardSystem
                 return;
             }
 
-            if (WasContinueInputPressed())
+            if (sceneReady && WasContinueInputPressed())
             {
-                if (!_typingCompleted)
-                {
-                    CompleteTypingImmediately();
-                }
-                else if (sceneReady)
-                {
-                    StartCoroutine(FinishAndActivateSceneRoutine());
-                }
+                StartCoroutine(FinishAndActivateSceneRoutine());
             }
         }
 
-        private IEnumerator FadeInAndRunRoutine()
+        private IEnumerator FadeInRoutine()
         {
             float elapsed = 0f;
             float dur = Mathf.Max(0.1f, fadeInDuration);
@@ -221,66 +255,6 @@ namespace LastSignal.SwitchboardSystem
                 yield return null;
             }
             _rootGroup.alpha = 1f;
-
-            _typingCoroutine = StartCoroutine(TypewriterRoutine());
-        }
-
-        private IEnumerator TypewriterRoutine()
-        {
-            if (_bodyTmp == null)
-            {
-                _typingCompleted = true;
-                yield break;
-            }
-
-            string full = prologueText ?? string.Empty;
-            int total = full.Length;
-            float charDelay = 1f / Mathf.Max(5f, charsPerSecond);
-            float accum = 0f;
-            int shown = 0;
-            int tickCounter = 0;
-
-            while (shown < total)
-            {
-                accum += Time.unscaledDeltaTime;
-                while (accum >= charDelay && shown < total)
-                {
-                    accum -= charDelay;
-                    shown++;
-                    char c = full[shown - 1];
-                    if (!char.IsWhiteSpace(c))
-                    {
-                        tickCounter++;
-                        if (tickCounter % 3 == 0)
-                        {
-                            PlaySoftTypewriterTick();
-                        }
-                    }
-                }
-
-                _bodyTmp.text = full.Substring(0, shown);
-                yield return null;
-            }
-
-            _bodyTmp.text = full;
-            _typingCompleted = true;
-            _typingCoroutine = null;
-        }
-
-        private void CompleteTypingImmediately()
-        {
-            if (_typingCoroutine != null)
-            {
-                StopCoroutine(_typingCoroutine);
-                _typingCoroutine = null;
-            }
-
-            if (_bodyTmp != null)
-            {
-                _bodyTmp.text = prologueText ?? string.Empty;
-            }
-
-            _typingCompleted = true;
         }
 
         private IEnumerator FinishAndActivateSceneRoutine()
@@ -291,6 +265,10 @@ namespace LastSignal.SwitchboardSystem
             }
 
             _isFinishing = true;
+
+            // Возвращаем авто-управление громкостью музыки перед переходом в смену.
+            GameMusicController.SetState(MusicVolumeState.Auto);
+            GameMusicController.SetDucking(false);
 
             if (_finalBlackCurtain != null)
             {
@@ -323,12 +301,53 @@ namespace LastSignal.SwitchboardSystem
                 _finalBlackCurtain.color = Color.black;
             }
 
-            if (_voiceSource != null) _voiceSource.Stop();
-            if (_staticSource != null) _staticSource.Stop();
+            StopAllPrologueAudioImmediate();
 
             if (_loadOp != null)
             {
                 _loadOp.allowSceneActivation = true;
+            }
+        }
+
+        private void StopAllPrologueAudioImmediate()
+        {
+            if (_voiceSource != null)
+            {
+                _voiceSource.Stop();
+                _voiceSource.clip = null;
+            }
+
+            if (_staticSource != null)
+            {
+                _staticSource.Stop();
+            }
+        }
+
+        private void NormalizeLegacySerializedFields()
+        {
+            // Обновляем устаревшие сериализованные значения сцены MainMenu.unity на актуальные из ГДД.
+            if (string.IsNullOrWhiteSpace(headerTitle) ||
+                headerTitle.StartsWith("НОЧЬ ПЕРВАЯ", System.StringComparison.OrdinalIgnoreCase))
+            {
+                headerTitle = DefaultHeaderTitle;
+            }
+
+            if (string.IsNullOrWhiteSpace(prologueText) ||
+                prologueText.StartsWith("Крутояр, декабрь", System.StringComparison.OrdinalIgnoreCase))
+            {
+                prologueText = DefaultGddLetterText;
+            }
+
+            if (string.IsNullOrWhiteSpace(resourcesVoicePath) ||
+                string.Equals(resourcesVoicePath, "Voice/prologue_letter", System.StringComparison.OrdinalIgnoreCase))
+            {
+                resourcesVoicePath = DefaultVoiceResourcePath;
+            }
+
+            if (string.IsNullOrWhiteSpace(readyPromptText) ||
+                readyPromptText.Equals("НАЖМИТЕ ЛКМ ИЛИ ПРОБЕЛ, ЧТОБЫ НАЧАТЬ СМЕНУ", System.StringComparison.Ordinal))
+            {
+                readyPromptText = DefaultReadyPrompt;
             }
         }
 
@@ -378,8 +397,8 @@ namespace LastSignal.SwitchboardSystem
             CanvasScaler scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            // Expand гарантирует минимум 1920x1080 виртуальной области на 16:9, 21:9 и 16:10 без обрезания по высоте.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             _rootGroup = canvasGo.AddComponent<CanvasGroup>();
             _rootGroup.alpha = 0f;
@@ -390,7 +409,7 @@ namespace LastSignal.SwitchboardSystem
             Image baseBg = CreateStretchImage(canvasGo.transform, "BaseBlack", BaseBlack);
             baseBg.raycastTarget = false;
 
-            // 2. Фон-арт (RawImage + Ken Burns)
+            // 2. Фон-арт (RawImage + мягкий Ken Burns)
             GameObject artGo = new GameObject("PrologueArt");
             artGo.transform.SetParent(canvasGo.transform, false);
             _artRect = artGo.AddComponent<RectTransform>();
@@ -402,8 +421,8 @@ namespace LastSignal.SwitchboardSystem
             _artImage.color = BaseBlack;
             _artImage.raycastTarget = false;
 
-            // 3. Дополнительный мягкий тёмный градиент слева для 100% читаемости текста
-            _leftGradTex = CreateHorizontalGradientTexture(256, BaseBlack, 0.88f, 0.0f, 0.36f, 0.64f);
+            // 3. Мягкий тёмный градиент слева для выразительного контраста листа бумаги
+            _leftGradTex = CreateHorizontalGradientTexture(256, BaseBlack, 0.82f, 0.12f, 0.34f, 0.72f);
             RawImage leftGrad = CreateStretchRawImage(canvasGo.transform, "LeftReadabilityGradient", _leftGradTex);
             leftGrad.raycastTarget = false;
 
@@ -422,80 +441,135 @@ namespace LastSignal.SwitchboardSystem
             bottomGlow.texture = _bottomAmberTex;
             bottomGlow.raycastTarget = false;
 
-            // 5. Левый верхний блок (Письмо / записка)
-            GameObject letterPanel = new GameObject("LetterBlock");
-            letterPanel.transform.SetParent(canvasGo.transform, false);
-            RectTransform lrt = letterPanel.AddComponent<RectTransform>();
-            lrt.anchorMin = new Vector2(0f, 1f);
-            lrt.anchorMax = new Vector2(0f, 1f);
-            lrt.pivot = new Vector2(0f, 1f);
-            lrt.anchoredPosition = new Vector2(96f, -96f);
-            lrt.sizeDelta = new Vector2(760f, 590f);
+            // 5. Лист состаренной бумаги с письмом Матвея (#EFE4CE / #E6D7B9, тёплая тень, тонкая рамка, чернила #231B15)
+            BuildAgedLetterSheet(canvasGo.transform);
 
-            Image paperBg = letterPanel.AddComponent<Image>();
-            paperBg.color = new Color(0.18f, 0.15f, 0.11f, 0.11f);
-            paperBg.raycastTarget = false;
-
-            // Тонкая вертикальная янтарная полоска слева у блока письма
-            GameObject accentBarGo = new GameObject("AccentBar");
-            accentBarGo.transform.SetParent(letterPanel.transform, false);
-            RectTransform abrt = accentBarGo.AddComponent<RectTransform>();
-            abrt.anchorMin = new Vector2(0f, 0f);
-            abrt.anchorMax = new Vector2(0f, 1f);
-            abrt.pivot = new Vector2(0f, 0.5f);
-            abrt.anchoredPosition = Vector2.zero;
-            abrt.sizeDelta = new Vector2(3f, 0f);
-            Image accentImg = accentBarGo.AddComponent<Image>();
-            accentImg.color = new Color(AmberColor.r, AmberColor.g, AmberColor.b, 0.65f);
-            accentImg.raycastTarget = false;
-
-            // Заголовок письма
-            TextMeshProUGUI titleTmp = CreateTmpText(
-                letterPanel.transform, "HeaderTitle", headerTitle,
-                26f, FontStyles.Bold, AmberColor, TextAlignmentOptions.TopLeft,
-                new Vector2(36f, -32f), new Vector2(688f, 44f));
-            titleTmp.characterSpacing = 3.5f;
-
-            // Разделительная линия под заголовком
-            GameObject sepGo = new GameObject("HeaderSeparator");
-            sepGo.transform.SetParent(letterPanel.transform, false);
-            RectTransform sepRt = sepGo.AddComponent<RectTransform>();
-            sepRt.anchorMin = new Vector2(0f, 1f);
-            sepRt.anchorMax = new Vector2(0f, 1f);
-            sepRt.pivot = new Vector2(0f, 1f);
-            sepRt.anchoredPosition = new Vector2(36f, -82f);
-            sepRt.sizeDelta = new Vector2(660f, 1.5f);
-            Image sepImg = sepGo.AddComponent<Image>();
-            sepImg.color = new Color(AmberColor.r, AmberColor.g, AmberColor.b, 0.30f);
-            sepImg.raycastTarget = false;
-
-            // Тело письма
-            _bodyTmp = CreateTmpText(
-                letterPanel.transform, "LetterBody", string.Empty,
-                25f, FontStyles.Normal, LetterTextColor, TextAlignmentOptions.TopLeft,
-                new Vector2(36f, -108f), new Vector2(688f, 448f));
-            _bodyTmp.lineSpacing = 14f;
-            _bodyTmp.textWrappingMode = TextWrappingModes.Normal;
-
-            // 6. Левый нижний блок (Схема узла связи в духе Metro)
+            // 6. Левый нижний блок (Схема узла связи)
             BuildNodeDiagram(canvasGo.transform);
 
             // 7. Правый нижний угол (Статус загрузки / приглашение к клику)
             _statusTmp = CreateTmpText(
                 canvasGo.transform, "BottomRightStatus", loadingStatusText,
                 21f, FontStyles.Bold, AmberColor, TextAlignmentOptions.BottomRight,
-                Vector2.zero, new Vector2(760f, 48f));
+                Vector2.zero, new Vector2(820f, 48f));
             RectTransform srt = _statusTmp.rectTransform;
             srt.anchorMin = new Vector2(1f, 0f);
             srt.anchorMax = new Vector2(1f, 0f);
             srt.pivot = new Vector2(1f, 0f);
-            srt.anchoredPosition = new Vector2(-88f, 64f);
-            _statusTmp.characterSpacing = 2.0f;
+            srt.anchoredPosition = new Vector2(-84f, 52f);
+            _statusTmp.characterSpacing = 1.4f;
 
             // 8. Финальная чёрная шторка перед активацией SampleScene
             _finalBlackCurtain = CreateStretchImage(canvasGo.transform, "FinalBlackCurtain", new Color(0f, 0f, 0f, 0f));
             _finalBlackCurtain.raycastTarget = false;
             _finalBlackCurtain.gameObject.SetActive(false);
+        }
+
+        private void BuildAgedLetterSheet(Transform parent)
+        {
+            const float sheetWidth = 900f;
+            const float sheetHeight = 824f;
+            Vector2 sheetCenterOffset = new Vector2(84f, 42f);
+
+            // Тёплая падающая тень под листом бумаги
+            GameObject shadowGo = new GameObject("LetterPaperShadow");
+            shadowGo.transform.SetParent(parent, false);
+            RectTransform shadowRt = shadowGo.AddComponent<RectTransform>();
+            shadowRt.anchorMin = new Vector2(0f, 0.5f);
+            shadowRt.anchorMax = new Vector2(0f, 0.5f);
+            shadowRt.pivot = new Vector2(0f, 0.5f);
+            shadowRt.anchoredPosition = sheetCenterOffset + new Vector2(12f, -14f);
+            shadowRt.sizeDelta = new Vector2(sheetWidth + 8f, sheetHeight + 8f);
+            shadowRt.localRotation = Quaternion.Euler(0f, 0f, -0.45f);
+            Image shadowImg = shadowGo.AddComponent<Image>();
+            shadowImg.color = PaperShadowColor;
+            shadowImg.raycastTarget = false;
+
+            // Внешняя рамка листа
+            GameObject sheetOuter = new GameObject("LetterBlock");
+            sheetOuter.transform.SetParent(parent, false);
+            RectTransform lrt = sheetOuter.AddComponent<RectTransform>();
+            lrt.anchorMin = new Vector2(0f, 0.5f);
+            lrt.anchorMax = new Vector2(0f, 0.5f);
+            lrt.pivot = new Vector2(0f, 0.5f);
+            lrt.anchoredPosition = sheetCenterOffset;
+            lrt.sizeDelta = new Vector2(sheetWidth, sheetHeight);
+            lrt.localRotation = Quaternion.Euler(0f, 0f, -0.45f);
+
+            Image outerBorderImg = sheetOuter.AddComponent<Image>();
+            outerBorderImg.color = PaperOuterFrame;
+            outerBorderImg.raycastTarget = false;
+
+            // Лист состаренной бумаги с мягкой текстурой выцветания по краям (#EFE4CE -> #E6D7B9)
+            _paperTex = CreateAgedPaperTexture(256, 256);
+            GameObject paperGo = new GameObject("AgedPaperSurface");
+            paperGo.transform.SetParent(sheetOuter.transform, false);
+            RectTransform paperRt = paperGo.AddComponent<RectTransform>();
+            paperRt.anchorMin = Vector2.zero;
+            paperRt.anchorMax = Vector2.one;
+            paperRt.offsetMin = new Vector2(2f, 2f);
+            paperRt.offsetMax = new Vector2(-2f, -2f);
+            RawImage paperImg = paperGo.AddComponent<RawImage>();
+            paperImg.texture = _paperTex;
+            paperImg.color = Color.white;
+            paperImg.raycastTarget = false;
+
+            // Тонкая внутренняя рамка бланка письма (4 тонкие линии без перекрытия бумаги)
+            CreateInsetHairlineBorder(paperGo.transform, 14f, PaperInnerFrame);
+
+            // Заголовок письма: «УЗЕЛ «МАЯК» · ПИСЬМО ДОМОЙ»
+            _titleTmp = CreateTmpText(
+                paperGo.transform, "HeaderTitle", headerTitle,
+                19f, FontStyles.Bold, InkHeaderBrown, TextAlignmentOptions.MidlineLeft,
+                new Vector2(46f, -28f), new Vector2(sheetWidth - 96f, 34f));
+            _titleTmp.characterSpacing = 3.2f;
+
+            // Тонкая разделительная линия под заголовком
+            GameObject sepGo = new GameObject("HeaderSeparator");
+            sepGo.transform.SetParent(paperGo.transform, false);
+            RectTransform sepRt = sepGo.AddComponent<RectTransform>();
+            sepRt.anchorMin = new Vector2(0f, 1f);
+            sepRt.anchorMax = new Vector2(0f, 1f);
+            sepRt.pivot = new Vector2(0f, 1f);
+            sepRt.anchoredPosition = new Vector2(46f, -66f);
+            sepRt.sizeDelta = new Vector2(sheetWidth - 96f, 1.5f);
+            Image sepImg = sepGo.AddComponent<Image>();
+            sepImg.color = new Color(InkHeaderBrown.r, InkHeaderBrown.g, InkHeaderBrown.b, 0.36f);
+            sepImg.raycastTarget = false;
+
+            // Тело письма — существующий кириллический TMP-шрифт курсивом (гарантия отсутствия □□□)
+            _bodyTmp = CreateTmpText(
+                paperGo.transform, "LetterBody", prologueText ?? DefaultGddLetterText,
+                20.5f, FontStyles.Italic, InkDarkBrown, TextAlignmentOptions.TopLeft,
+                new Vector2(46f, -84f), new Vector2(sheetWidth - 96f, sheetHeight - 122f));
+            _bodyTmp.lineSpacing = 7f;
+            _bodyTmp.paragraphSpacing = 12f;
+            _bodyTmp.textWrappingMode = TextWrappingModes.Normal;
+            _bodyTmp.enableAutoSizing = true;
+            _bodyTmp.fontSizeMin = 15.5f;
+            _bodyTmp.fontSizeMax = 20.5f;
+        }
+
+        private static void CreateInsetHairlineBorder(Transform parent, float inset, Color color)
+        {
+            CreateEdgeLine(parent, "BorderTop", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(inset, -inset - 1f), new Vector2(-inset, -inset), color);
+            CreateEdgeLine(parent, "BorderBottom", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(inset, inset), new Vector2(-inset, inset + 1f), color);
+            CreateEdgeLine(parent, "BorderLeft", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(inset, inset), new Vector2(inset + 1f, -inset), color);
+            CreateEdgeLine(parent, "BorderRight", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-inset - 1f, inset), new Vector2(-inset, -inset), color);
+        }
+
+        private static void CreateEdgeLine(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color color)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+            Image img = go.AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
         }
 
         private void BuildNodeDiagram(Transform parent)
@@ -506,34 +580,34 @@ namespace LastSignal.SwitchboardSystem
             drt.anchorMin = new Vector2(0f, 0f);
             drt.anchorMax = new Vector2(0f, 0f);
             drt.pivot = new Vector2(0f, 0f);
-            drt.anchoredPosition = new Vector2(96f, 64f);
-            drt.sizeDelta = new Vector2(460f, 110f);
+            drt.anchoredPosition = new Vector2(84f, 36f);
+            drt.sizeDelta = new Vector2(460f, 96f);
 
             // 3 приглушённые линии связи
-            CreateDiagramLine(diagram.transform, "Line_Main", new Vector2(14f, 68f), 175f, 0f);
-            CreateDiagramLine(diagram.transform, "Line_BranchUp", new Vector2(189f, 68f), 108f, 22f);
-            CreateDiagramLine(diagram.transform, "Line_BranchDown", new Vector2(189f, 68f), 125f, -18f);
+            CreateDiagramLine(diagram.transform, "Line_Main", new Vector2(14f, 60f), 175f, 0f);
+            CreateDiagramLine(diagram.transform, "Line_BranchUp", new Vector2(189f, 60f), 96f, 20f);
+            CreateDiagramLine(diagram.transform, "Line_BranchDown", new Vector2(189f, 60f), 115f, -16f);
 
             // Вторичные приглушённые точки на концах линий
-            CreateDiagramDot(diagram.transform, "Dot_West", new Vector2(14f, 68f), 8f, MutedLineColor);
-            CreateDiagramDot(diagram.transform, "Dot_NorthEast", new Vector2(288f, 108f), 7f, MutedLineColor);
-            CreateDiagramDot(diagram.transform, "Dot_SouthEast", new Vector2(306f, 30f), 7f, MutedLineColor);
+            CreateDiagramDot(diagram.transform, "Dot_West", new Vector2(14f, 60f), 8f, MutedLineColor);
+            CreateDiagramDot(diagram.transform, "Dot_NorthEast", new Vector2(278f, 92f), 7f, MutedLineColor);
+            CreateDiagramDot(diagram.transform, "Dot_SouthEast", new Vector2(298f, 28f), 7f, MutedLineColor);
 
             // Мягкий ореол + светящаяся янтарная точка узла «Маяк»
-            CreateDiagramDot(diagram.transform, "MayakGlow", new Vector2(189f, 68f), 26f, new Color(AmberColor.r, AmberColor.g, AmberColor.b, 0.22f));
-            _amberDot = CreateDiagramDot(diagram.transform, "MayakNode", new Vector2(189f, 68f), 12f, AmberColor);
+            CreateDiagramDot(diagram.transform, "MayakGlow", new Vector2(189f, 60f), 26f, new Color(AmberColor.r, AmberColor.g, AmberColor.b, 0.22f));
+            _amberDot = CreateDiagramDot(diagram.transform, "MayakNode", new Vector2(189f, 60f), 12f, AmberColor);
 
             // Подпись узла
             TextMeshProUGUI caption = CreateTmpText(
                 diagram.transform, "NodeCaption", nodeCaption,
-                18f, FontStyles.Normal, new Color(0.82f, 0.77f, 0.66f, 0.85f), TextAlignmentOptions.BottomLeft,
-                Vector2.zero, new Vector2(420f, 28f));
+                17f, FontStyles.Normal, new Color(0.82f, 0.77f, 0.66f, 0.85f), TextAlignmentOptions.BottomLeft,
+                Vector2.zero, new Vector2(420f, 26f));
             RectTransform crt = caption.rectTransform;
             crt.anchorMin = new Vector2(0f, 0f);
             crt.anchorMax = new Vector2(0f, 0f);
             crt.pivot = new Vector2(0f, 0f);
             crt.anchoredPosition = new Vector2(0f, 0f);
-            caption.characterSpacing = 2.8f;
+            caption.characterSpacing = 2.6f;
         }
 
         private void StartPrologueAudio()
@@ -542,6 +616,7 @@ namespace LastSignal.SwitchboardSystem
             {
                 _voiceSource = gameObject.AddComponent<AudioSource>();
                 _voiceSource.playOnAwake = false;
+                _voiceSource.loop = false;
                 _voiceSource.spatialBlend = 0f;
             }
 
@@ -553,23 +628,33 @@ namespace LastSignal.SwitchboardSystem
                 _staticSource.spatialBlend = 0f;
             }
 
-            if (_tickSource == null)
+            if (prologueVoiceClip == null)
             {
-                _tickSource = gameObject.AddComponent<AudioSource>();
-                _tickSource.playOnAwake = false;
-                _tickSource.spatialBlend = 0f;
-            }
+                if (!string.IsNullOrEmpty(resourcesVoicePath))
+                {
+                    prologueVoiceClip = Resources.Load<AudioClip>(resourcesVoicePath);
+                }
 
-            if (prologueVoiceClip == null && !string.IsNullOrEmpty(resourcesVoicePath))
-            {
-                prologueVoiceClip = Resources.Load<AudioClip>(resourcesVoicePath);
+                if (prologueVoiceClip == null)
+                {
+                    prologueVoiceClip = Resources.Load<AudioClip>(DefaultVoiceResourcePath);
+                }
             }
 
             if (prologueVoiceClip != null)
             {
+                _voiceSource.Stop();
                 _voiceSource.clip = prologueVoiceClip;
                 _voiceSource.volume = voiceVolume;
                 _voiceSource.Play();
+                _voiceStarted = true;
+                // Приглушаем фоновую музыку (~0.11f), чтобы голос Ларина звучал чисто и разборчиво.
+                GameMusicController.SetState(MusicVolumeState.PrologueVoiced);
+            }
+            else
+            {
+                _voiceStarted = false;
+                GameMusicController.SetState(MusicVolumeState.PrologueSilent);
             }
 
             if (_proceduralStaticClip == null)
@@ -580,22 +665,6 @@ namespace LastSignal.SwitchboardSystem
             _staticSource.clip = _proceduralStaticClip;
             _staticSource.volume = radioStaticVolume;
             _staticSource.Play();
-        }
-
-        private void PlaySoftTypewriterTick()
-        {
-            if (_tickSource == null || typewriterTickVolume <= 0.001f)
-            {
-                return;
-            }
-
-            if (_proceduralTickClip == null)
-            {
-                _proceduralTickClip = CreateSoftPaperTickClip();
-            }
-
-            _tickSource.pitch = Random.Range(0.92f, 1.08f);
-            _tickSource.PlayOneShot(_proceduralTickClip, typewriterTickVolume);
         }
 
         private static AudioClip CreateSoftRadioStaticClip()
@@ -610,7 +679,6 @@ namespace LastSignal.SwitchboardSystem
             for (int i = 0; i < count; i++)
             {
                 float white = (float)(rng.NextDouble() * 2.0 - 1.0);
-                // Низкочастотный мягкий шум эфира без резкого шипения
                 lp = lp * 0.86f + white * 0.14f;
                 float hum = Mathf.Sin(2f * Mathf.PI * 50f * (i / (float)sampleRate)) * 0.06f;
                 data[i] = Mathf.Clamp((lp * 0.75f + hum) * 0.65f, -1f, 1f);
@@ -621,27 +689,42 @@ namespace LastSignal.SwitchboardSystem
             return clip;
         }
 
-        private static AudioClip CreateSoftPaperTickClip()
+        private static Texture2D CreateAgedPaperTexture(int width, int height)
         {
-            const int sampleRate = 22050;
-            const float duration = 0.028f;
-            int count = Mathf.CeilToInt(sampleRate * duration);
-            float[] data = new float[count];
-            var rng = new System.Random(42);
-            float lp = 0f;
-
-            for (int i = 0; i < count; i++)
+            Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
             {
-                float t = i / (float)sampleRate;
-                float env = Mathf.Exp(-t * 165f);
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                lp = lp * 0.72f + noise * 0.28f;
-                data[i] = Mathf.Clamp(lp * env * 0.9f, -1f, 1f);
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            Color[] pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                float ny = (y / (float)(height - 1)) * 2f - 1f;
+                for (int x = 0; x < width; x++)
+                {
+                    float nx = (x / (float)(width - 1)) * 2f - 1f;
+                    float edgeDist = Mathf.Clamp01(Mathf.Sqrt(nx * nx * 0.72f + ny * ny * 0.85f));
+                    float vignette = edgeDist * edgeDist;
+
+                    // Лёгкая органическая фактура бумаги + тонкая складка посередине листа
+                    float grain = (Mathf.PerlinNoise(x * 0.09f + 13.7f, y * 0.09f + 41.2f) - 0.5f) * 0.032f;
+                    float warmStain = (Mathf.PerlinNoise(x * 0.024f + 5.1f, y * 0.024f + 19.4f) - 0.5f) * 0.025f;
+                    float crease = Mathf.Exp(-Mathf.Abs(ny) * 34f) * 0.022f;
+
+                    Color c = Color.Lerp(PaperCenterColor, PaperEdgeColor, vignette);
+                    float delta = grain + warmStain - crease;
+                    c.r = Mathf.Clamp01(c.r + delta);
+                    c.g = Mathf.Clamp01(c.g + delta * 0.96f);
+                    c.b = Mathf.Clamp01(c.b + delta * 0.85f);
+                    c.a = 0.985f;
+                    pixels[y * width + x] = c;
+                }
             }
 
-            AudioClip clip = AudioClip.Create("SoftPaperTick", count, 1, sampleRate, false);
-            clip.SetData(data, 0);
-            return clip;
+            tex.SetPixels(pixels);
+            tex.Apply();
+            return tex;
         }
 
         private static Image CreateStretchImage(Transform parent, string name, Color color)
