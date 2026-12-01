@@ -80,6 +80,7 @@ namespace LastSignal.SwitchboardSystem
         private float _elapsedSinceOpen;
 
         public bool IsRunning => _isRunning;
+        public bool HasVoiceAudio => (_voiceSource != null && _voiceSource.clip != null) || prologueVoiceClip != null;
 
         private static readonly Color BaseBlack = new Color(0.027f, 0.024f, 0.020f, 1f);        // #070605
         private static readonly Color AmberColor = new Color(0.898f, 0.604f, 0.220f, 1f);       // #E59A38

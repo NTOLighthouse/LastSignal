@@ -1004,26 +1004,6 @@ namespace LastSignal.StoryCore
             return t * t * t * (t * (t * 6f - 15f) + 10f);
         }
 
-        private static bool WasLeftMousePressed(out Vector2 mousePos)
-        {
-#if ENABLE_INPUT_SYSTEM
-            Mouse mouse = Mouse.current;
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
-            {
-                mousePos = mouse.position.ReadValue();
-                return true;
-            }
-            mousePos = Vector2.zero;
-            return false;
-#else
-            if (Input.GetMouseButtonDown(0))
-            {
-                mousePos = Input.mousePosition;
-                return true;
-            }
-            mousePos = Vector2.zero;
-            return false;
-#endif
-        }
+        private static bool WasLeftMousePressed(out Vector2 mousePos) => DeskInput.WasLeftMousePressed(out mousePos);
     }
 }

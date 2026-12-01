@@ -876,31 +876,7 @@ namespace LastSignal.SwitchboardSystem
             return _proceduralClickClip;
         }
 
-        private static bool TryGetMousePosition(out Vector2 mousePosition)
-        {
-#if ENABLE_INPUT_SYSTEM
-            Mouse mouse = Mouse.current;
-            if (mouse != null)
-            {
-                mousePosition = mouse.position.ReadValue();
-                return true;
-            }
-            mousePosition = Vector2.zero;
-            return false;
-#else
-            mousePosition = Input.mousePosition;
-            return true;
-#endif
-        }
-
-        private static bool WasLeftMousePressed()
-        {
-#if ENABLE_INPUT_SYSTEM
-            Mouse mouse = Mouse.current;
-            return mouse != null && mouse.leftButton.wasPressedThisFrame;
-#else
-            return Input.GetMouseButtonDown(0);
-#endif
-        }
+        private static bool TryGetMousePosition(out Vector2 mousePosition) => DeskInput.TryGetMousePosition(out mousePosition);
+        private static bool WasLeftMousePressed() => DeskInput.WasLeftMousePressed();
     }
 }

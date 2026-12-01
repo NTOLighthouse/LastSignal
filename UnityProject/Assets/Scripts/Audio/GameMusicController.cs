@@ -1,5 +1,6 @@
 using System;
-using System.Reflection;
+using LastSignal.StoryCore;
+using LastSignal.SwitchboardSystem;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -55,7 +56,6 @@ namespace LastSignal.Audio
         [Tooltip("Длительность плавного fade-in при первом запуске игры (секунды).")]
         [SerializeField, Min(0.1f)] private float startupFadeInDuration = 1.5f;
 
-        // Пути поиска аудиотрека в Resources (по порядку приоритета)
         private static readonly string[] MusicResourcePaths =
         {
             "Audio/AUDIO002",
@@ -73,46 +73,19 @@ namespace LastSignal.Audio
         private bool _isMenuScene;
         private float _overrideFadeSpeed = -1f;
 
-        // Кэш ссылок на контроллеры текущей сцены (обновляется при смене сцены)
-        private Component _prologueOverlay;
-        private Component _intermissionUI;
+        private PrologueLoadingOverlay _prologueOverlay;
+        private IntermissionAndEndingUI _intermissionUI;
         private float _pollTimer;
         private bool _cachedPrologueActive;
         private bool _cachedPrologueHasVoice;
         private bool _cachedEndingActive;
 
-        // Кэш FieldInfo для безопасного чтения состояния без жёсткой связности
-        private static bool _reflectionInitialized;
-        private static Type _prologueType;
-        private static FieldInfo _prologueIsRunningField;
-        private static FieldInfo _prologueVoiceSourceField;
-        private static FieldInfo _prologueVoiceClipField;
-
-        private static Type _intermissionType;
-        private static FieldInfo _intermissionOverlayRootField;
-        private static FieldInfo _intermissionCanvasGroupField;
-        private static FieldInfo _intermissionSummaryGroupField;
-        private static FieldInfo _intermissionJournalSheetField;
-        private static FieldInfo _intermissionActiveCoroutineField;
-
-        /// <summary>Текущий активный экземпляр контроллера музыки.</summary>
         public static GameMusicController Instance => _instance;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
         {
             _instance = null;
-            _reflectionInitialized = false;
-            _prologueType = null;
-            _prologueIsRunningField = null;
-            _prologueVoiceSourceField = null;
-            _prologueVoiceClipField = null;
-            _intermissionType = null;
-            _intermissionOverlayRootField = null;
-            _intermissionCanvasGroupField = null;
-            _intermissionSummaryGroupField = null;
-            _intermissionJournalSheetField = null;
-            _intermissionActiveCoroutineField = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -142,17 +115,11 @@ namespace LastSignal.Audio
             _instance._overrideFadeSpeed = -1f;
         }
 
-        /// <summary>
-        /// Псевдоним для SetState(MusicVolumeState).
-        /// </summary>
         public static void SetVolumeState(MusicVolumeState state)
         {
             SetState(state);
         }
 
-        /// <summary>
-        /// Включает или выключает плавное дополнительное приглушение музыки (например, во время важных реплик).
-        /// </summary>
         public static void SetDucking(bool ducked)
         {
             if (_instance == null)
@@ -202,8 +169,6 @@ namespace LastSignal.Audio
 
             _instance = this;
             DontDestroyOnLoad(gameObject);
-
-            InitReflectionCache();
 
             _audioSource = GetComponent<AudioSource>();
             if (_audioSource == null)
@@ -275,7 +240,6 @@ namespace LastSignal.Audio
 
             float dt = Time.unscaledDeltaTime;
 
-            // Периодически проверяем состояние Пролога и экранов концовок/переходов (~5 раз в секунду)
             _pollTimer -= dt;
             if (_pollTimer <= 0f)
             {
@@ -325,16 +289,14 @@ namespace LastSignal.Audio
 
         private void ResolveSceneControllers()
         {
-            if (_isMenuScene && _prologueType != null && _prologueOverlay == null)
+            if (_isMenuScene && _prologueOverlay == null)
             {
-                UnityEngine.Object found = FindFirstObjectByType(_prologueType, FindObjectsInactive.Include);
-                _prologueOverlay = found as Component;
+                _prologueOverlay = FindFirstObjectByType<PrologueLoadingOverlay>(FindObjectsInactive.Include);
             }
 
-            if (!_isMenuScene && _intermissionType != null && _intermissionUI == null)
+            if (!_isMenuScene && _intermissionUI == null)
             {
-                UnityEngine.Object found = FindFirstObjectByType(_intermissionType, FindObjectsInactive.Include);
-                _intermissionUI = found as Component;
+                _intermissionUI = FindFirstObjectByType<IntermissionAndEndingUI>(FindObjectsInactive.Include);
             }
         }
 
@@ -346,100 +308,27 @@ namespace LastSignal.Audio
 
             if (_isMenuScene)
             {
-                // PrologueLoadingOverlay может добавляться динамически в момент клика по наушникам
-                if (_prologueOverlay == null && _prologueType != null)
+                if (_prologueOverlay == null)
                 {
-                    UnityEngine.Object found = FindFirstObjectByType(_prologueType, FindObjectsInactive.Include);
-                    _prologueOverlay = found as Component;
+                    _prologueOverlay = FindFirstObjectByType<PrologueLoadingOverlay>(FindObjectsInactive.Include);
                 }
 
-                if (_prologueOverlay != null && _prologueIsRunningField != null)
+                if (_prologueOverlay != null && _prologueOverlay.IsRunning)
                 {
-                    bool isRunning = (bool)_prologueIsRunningField.GetValue(_prologueOverlay);
-                    _cachedPrologueActive = isRunning;
-
-                    if (isRunning)
-                    {
-                        bool hasVoice = false;
-                        if (_prologueVoiceSourceField != null)
-                        {
-                            AudioSource voiceSrc = _prologueVoiceSourceField.GetValue(_prologueOverlay) as AudioSource;
-                            if (voiceSrc != null && voiceSrc.clip != null)
-                            {
-                                hasVoice = true;
-                            }
-                        }
-
-                        if (!hasVoice && _prologueVoiceClipField != null)
-                        {
-                            AudioClip clip = _prologueVoiceClipField.GetValue(_prologueOverlay) as AudioClip;
-                            if (clip != null)
-                            {
-                                hasVoice = true;
-                            }
-                        }
-
-                        _cachedPrologueHasVoice = hasVoice;
-                    }
+                    _cachedPrologueActive = true;
+                    _cachedPrologueHasVoice = _prologueOverlay.HasVoiceAudio;
                 }
             }
             else
             {
-                if (_intermissionUI == null && _intermissionType != null)
+                if (_intermissionUI == null)
                 {
-                    UnityEngine.Object found = FindFirstObjectByType(_intermissionType, FindObjectsInactive.Include);
-                    _intermissionUI = found as Component;
+                    _intermissionUI = FindFirstObjectByType<IntermissionAndEndingUI>(FindObjectsInactive.Include);
                 }
 
                 if (_intermissionUI != null)
                 {
-                    bool visible = false;
-
-                    if (_intermissionOverlayRootField != null)
-                    {
-                        GameObject overlayRoot = _intermissionOverlayRootField.GetValue(_intermissionUI) as GameObject;
-                        if (overlayRoot != null && overlayRoot.activeInHierarchy)
-                        {
-                            if (_intermissionCanvasGroupField != null)
-                            {
-                                CanvasGroup cg = _intermissionCanvasGroupField.GetValue(_intermissionUI) as CanvasGroup;
-                                visible = cg == null || cg.alpha > 0.05f;
-                            }
-                            else
-                            {
-                                visible = true;
-                            }
-                        }
-                    }
-
-                    if (!visible && _intermissionSummaryGroupField != null)
-                    {
-                        GameObject summary = _intermissionSummaryGroupField.GetValue(_intermissionUI) as GameObject;
-                        if (summary != null && summary.activeInHierarchy)
-                        {
-                            visible = true;
-                        }
-                    }
-
-                    if (!visible && _intermissionJournalSheetField != null)
-                    {
-                        GameObject sheet = _intermissionJournalSheetField.GetValue(_intermissionUI) as GameObject;
-                        if (sheet != null && sheet.activeInHierarchy)
-                        {
-                            visible = true;
-                        }
-                    }
-
-                    if (!visible && _intermissionActiveCoroutineField != null)
-                    {
-                        object activeRoutine = _intermissionActiveCoroutineField.GetValue(_intermissionUI);
-                        if (activeRoutine != null)
-                        {
-                            visible = true;
-                        }
-                    }
-
-                    _cachedEndingActive = visible;
+                    _cachedEndingActive = _intermissionUI.IsOverlayActive;
                 }
             }
         }
@@ -481,56 +370,6 @@ namespace LastSignal.Audio
                 if (clip != null)
                 {
                     return clip;
-                }
-            }
-
-            return null;
-        }
-
-        private static void InitReflectionCache()
-        {
-            if (_reflectionInitialized)
-            {
-                return;
-            }
-
-            _reflectionInitialized = true;
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-
-            _prologueType = FindTypeByName("LastSignal.SwitchboardSystem.PrologueLoadingOverlay");
-            if (_prologueType != null)
-            {
-                _prologueIsRunningField = _prologueType.GetField("_isRunning", flags);
-                _prologueVoiceSourceField = _prologueType.GetField("_voiceSource", flags);
-                _prologueVoiceClipField = _prologueType.GetField("prologueVoiceClip", flags);
-            }
-
-            _intermissionType = FindTypeByName("LastSignal.StoryCore.IntermissionAndEndingUI");
-            if (_intermissionType != null)
-            {
-                _intermissionOverlayRootField = _intermissionType.GetField("overlayRoot", flags);
-                _intermissionCanvasGroupField = _intermissionType.GetField("overlayCanvasGroup", flags);
-                _intermissionSummaryGroupField = _intermissionType.GetField("summaryGroup", flags);
-                _intermissionJournalSheetField = _intermissionType.GetField("_journalSheetRoot", flags);
-                _intermissionActiveCoroutineField = _intermissionType.GetField("_activeCoroutine", flags);
-            }
-        }
-
-        private static Type FindTypeByName(string fullTypeName)
-        {
-            Type direct = Type.GetType(fullTypeName);
-            if (direct != null)
-            {
-                return direct;
-            }
-
-            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int i = 0; i < assemblies.Length; i++)
-            {
-                Type t = assemblies[i].GetType(fullTypeName, false);
-                if (t != null)
-                {
-                    return t;
                 }
             }
 

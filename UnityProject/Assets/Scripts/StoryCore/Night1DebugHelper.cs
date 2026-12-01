@@ -31,6 +31,7 @@ namespace LastSignal.StoryCore
 
         private void Update()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (!enableFunctionHotkeys || sessionManager == null) return;
 
             bool ctrl = IsCtrlHeld();
@@ -74,6 +75,7 @@ namespace LastSignal.StoryCore
             else if (WasKeyPressed(KeyCode.F11)) JumpToCall_2_8_Skvorets();
             else if (WasKeyPressed(KeyCode.F12)) JumpToCall_2_10_Order();
             else if (WasKeyPressed(KeyCode.Home)) JumpToCall_2_12_Shelling();
+#endif
         }
 
         // --- НОЧЬ 1 ---

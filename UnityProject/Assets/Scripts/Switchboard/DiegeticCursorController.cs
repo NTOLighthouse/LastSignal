@@ -8,9 +8,8 @@ using UnityEngine.InputSystem;
 namespace LastSignal.SwitchboardSystem
 {
     /// <summary>
-    /// Управляет игровым правилом курсора: скрывает системную стрелку ОС, отображает
-    /// аккуратный диегетический прицел (кружочек с точкой внутри) и контекстную плашку
-    /// описания объекта при наведении (как в HTML-прототипе: наушники, фото, письмо и т.д.).
+    /// Управляет игровым прицелом: скрывает системную стрелку ОС, отображает
+    /// диегетический прицел (кольцо с точкой) и контекстную плашку объекта при наведении.
     /// </summary>
     public sealed class DiegeticCursorController : MonoBehaviour
     {
@@ -473,32 +472,7 @@ namespace LastSignal.SwitchboardSystem
             return !string.IsNullOrEmpty(hoverText) ? ReticleState.Hover : ReticleState.Idle;
         }
 
-        private static bool TryReadMouseScreenPosition(out Vector2 screenPosition)
-        {
-#if ENABLE_INPUT_SYSTEM
-            Mouse mouse = Mouse.current;
-            if (mouse != null)
-            {
-                screenPosition = mouse.position.ReadValue();
-                return true;
-            }
-
-            screenPosition = Vector2.zero;
-            return false;
-#else
-            screenPosition = Input.mousePosition;
-            return true;
-#endif
-        }
-
-        private static bool WasLeftMousePressed()
-        {
-#if ENABLE_INPUT_SYSTEM
-            Mouse mouse = Mouse.current;
-            return mouse != null && mouse.leftButton.wasPressedThisFrame;
-#else
-            return Input.GetMouseButtonDown(0);
-#endif
-        }
+        private static bool TryReadMouseScreenPosition(out Vector2 screenPosition) => DeskInput.TryGetMousePosition(out screenPosition);
+        private static bool WasLeftMousePressed() => DeskInput.WasLeftMousePressed();
     }
 }

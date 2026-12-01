@@ -340,48 +340,8 @@ namespace LastSignal.SwitchboardSystem
             return hit.transform == transform || hit.transform.IsChildOf(transform);
         }
 
-        private static bool WasLeftMousePressed(out Vector2 mousePosition)
-        {
-#if ENABLE_INPUT_SYSTEM
-            Mouse mouse = Mouse.current;
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
-            {
-                mousePosition = mouse.position.ReadValue();
-                return true;
-            }
-
-            mousePosition = Vector2.zero;
-            return false;
-#else
-            if (Input.GetMouseButtonDown(0))
-            {
-                mousePosition = Input.mousePosition;
-                return true;
-            }
-
-            mousePosition = Vector2.zero;
-            return false;
-#endif
-        }
-
-        private static bool WasRightMousePressed()
-        {
-#if ENABLE_INPUT_SYSTEM
-            Mouse mouse = Mouse.current;
-            return mouse != null && mouse.rightButton.wasPressedThisFrame;
-#else
-            return Input.GetMouseButtonDown(1);
-#endif
-        }
-
-        private static bool WasEscapePressed()
-        {
-#if ENABLE_INPUT_SYSTEM
-            Keyboard kb = Keyboard.current;
-            return kb != null && kb.escapeKey.wasPressedThisFrame;
-#else
-            return Input.GetKeyDown(KeyCode.Escape);
-#endif
-        }
+        private static bool WasLeftMousePressed(out Vector2 mousePosition) => DeskInput.WasLeftMousePressed(out mousePosition);
+        private static bool WasRightMousePressed() => DeskInput.WasRightMousePressed();
+        private static bool WasEscapePressed() => DeskInput.WasEscapePressed();
     }
 }
