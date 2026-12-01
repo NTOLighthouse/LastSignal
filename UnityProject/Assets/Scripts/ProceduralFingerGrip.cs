@@ -9,7 +9,21 @@ namespace LastSignal
         PlugPinch = 1,
         RadioKnob = 2,
         LetterPinch = 3,
-        PencilWrite = 4
+        PencilWrite = 4,
+        BookHold = 5,
+        Point = 6
+    }
+
+    [System.Flags]
+    public enum FingerSet
+    {
+        None = 0,
+        Thumb = 1,
+        Index = 2,
+        Middle = 4,
+        Ring = 8,
+        Pinky = 16,
+        All = 31
     }
 
     /// <summary>
@@ -49,6 +63,33 @@ namespace LastSignal
 
         private HandPose _currentPose = HandPose.Idle;
         private bool _restCaptured;
+
+        [Header("Пальцы по форме предмета")]
+        [Tooltip("Зазор между подушечкой и поверхностью предмета (м).")]
+        [Range(0f, 0.004f)] public float contactSkin = 0.0008f;
+        [Range(0.004f, 0.014f)] public float fingertipRadius = 0.0075f;
+        [Range(0.005f, 0.016f)] public float phalanxRadius = 0.0085f;
+
+        /// <summary>
+        /// Знаковое расстояние до поверхности удерживаемого предмета (мировая точка → м, отрицательное — внутри).
+        /// Задаётся контроллером на каждый кадр; пальцы сгибаются ровно до касания и не проходят внутрь.
+        /// </summary>
+        [System.NonSerialized] public System.Func<Vector3, float> contactSdf;
+        /// <summary>Какие пальцы обхватывают предмет (догибаются до касания). Остальные только не проходят внутрь.</summary>
+        [System.NonSerialized] public FingerSet contactWrap = FingerSet.None;
+
+        private static FingerSet SetOf(FingerChain ch)
+        {
+            if (ch.isThumb) return FingerSet.Thumb;
+            switch (ch.fingerName)
+            {
+                case "Index": return FingerSet.Index;
+                case "Middle": return FingerSet.Middle;
+                case "Ring": return FingerSet.Ring;
+                case "Pinky": return FingerSet.Pinky;
+                default: return FingerSet.None;
+            }
+        }
 
         public HandPose CurrentPose => _currentPose;
         public bool IsGripping => _currentPose != HandPose.Idle;
@@ -231,6 +272,8 @@ namespace LastSignal
             Vector3 defaultFingerAxis = fingerCurlAxis.sqrMagnitude > 1e-5f ? fingerCurlAxis.normalized : Vector3.left;
             Vector3 palmCenter = ComputePalmCenterWorld();
             Vector3 indexTipWorld = ComputeIndexTipWorld();
+            System.Func<Vector3, float> sdf = contactSdf;
+            FingerSet wrap = contactWrap;
 
             for (int f = 0; f < fingers.Count; f++)
             {
@@ -242,36 +285,47 @@ namespace LastSignal
                     ? chain.phalanxLengths[chain.phalanxLengths.Length - 1]
                     : 0.022f;
 
+                // Оси сгиба проверяем до подгонки по предмету.
+                for (int p = 0; p < chain.phalanges.Length; p++)
+                {
+                    Transform bone = chain.phalanges[p];
+                    if (bone == null || chain.axisVerified[p]) continue;
+                    Quaternion restRot0 = chain.restLocalRots[p];
+                    Transform childBone = (p + 1 < chain.phalanges.Length) ? chain.phalanges[p + 1] : null;
+                    float len = (chain.phalanxLengths != null && p < chain.phalanxLengths.Length) ? chain.phalanxLengths[p] : 0.022f;
+                    if (chain.isThumb)
+                    {
+                        // For thumb: test all 6 local axes (±X, ±Y, ±Z) at +20 deg and pick the one
+                        // that moves ThumbTip closest to IndexTip (clean opposition pinch, never outward/down!)
+                        chain.verifiedAxes[p] = VerifyThumbAxisTowardIndex(bone, restRot0, tipBone, tipLen, indexTipWorld);
+                    }
+                    else
+                    {
+                        // For 4 fingers: verify inward curl axis once on proximal phalanx (p == 0)
+                        chain.verifiedAxes[p] = (p == 0)
+                            ? VerifyInwardAxis(bone, childBone, restRot0, defaultFingerAxis, len, palmCenter)
+                            : chain.verifiedAxes[0];
+                    }
+                    chain.axisVerified[p] = true;
+                }
+
+                // Подгонка по форме предмета: общий множитель сгиба пальца, при котором он касается поверхности.
+                float curlScale = (sdf != null && _currentPose != HandPose.Idle)
+                    ? FitCurlToSurface(chain, sdf, (wrap & SetOf(chain)) != 0)
+                    : 1f;
+
                 for (int p = 0; p < chain.phalanges.Length; p++)
                 {
                     Transform bone = chain.phalanges[p];
                     if (bone == null) continue;
 
                     Quaternion restRot = chain.restLocalRots[p];
-                    Transform childBone = (p + 1 < chain.phalanges.Length) ? chain.phalanges[p + 1] : null;
-                    float len = (chain.phalanxLengths != null && p < chain.phalanxLengths.Length) ? chain.phalanxLengths[p] : 0.022f;
-
-                    if (!chain.axisVerified[p])
-                    {
-                        if (chain.isThumb)
-                        {
-                            // For thumb: test all 6 local axes (±X, ±Y, ±Z) at +20 deg and pick the one
-                            // that moves ThumbTip closest to IndexTip (clean opposition pinch, never outward/down!)
-                            chain.verifiedAxes[p] = VerifyThumbAxisTowardIndex(bone, restRot, tipBone, tipLen, indexTipWorld);
-                        }
-                        else
-                        {
-                            // For 4 fingers: verify inward curl axis once on proximal phalanx (p == 0)
-                            chain.verifiedAxes[p] = (p == 0)
-                                ? VerifyInwardAxis(bone, childBone, restRot, defaultFingerAxis, len, palmCenter)
-                                : chain.verifiedAxes[0];
-                        }
-                        chain.axisVerified[p] = true;
-                    }
 
                     float maxAllowed = chain.isThumb ? 25f : 70f;
-                    float targetAngle = Mathf.Clamp(GetPoseAngle(_currentPose, chain, p), 0f, maxAllowed);
+                    float targetAngle = Mathf.Clamp(GetPoseAngle(_currentPose, chain, p) * curlScale, 0f, maxAllowed);
                     float cur = Mathf.Lerp(chain.currentAngles[p], targetAngle, lerpT);
+                    // С предметом в руке палец не задерживается внутри него: разгибается до касания сразу.
+                    if (sdf != null && targetAngle < cur) cur = targetAngle;
                     if (_currentPose == HandPose.Idle && cur < 0.08f)
                     {
                         cur = 0f;
@@ -285,6 +339,203 @@ namespace LastSignal
                         : restRot;
                 }
             }
+
+            // Форма предмета задаётся на каждый кадр заново.
+            contactSdf = null;
+            contactWrap = FingerSet.None;
+        }
+
+        private readonly Quaternion[] _fitSaved = new Quaternion[8];
+
+        /// <summary>
+        /// Множитель сгиба пальца, при котором его фаланги касаются поверхности предмета (sdf), но не входят в неё.
+        /// wrap — палец догибается до касания (до 1.5× позы); иначе только разгибается, если поза проходит сквозь предмет.
+        /// </summary>
+        private float FitCurlToSurface(FingerChain ch, System.Func<Vector3, float> sdf, bool wrap)
+        {
+            int n = ch.phalanges.Length;
+            if (n == 0 || n > _fitSaved.Length) return 1f;
+            for (int p = 0; p < n; p++) _fitSaved[p] = ch.phalanges[p] != null ? ch.phalanges[p].localRotation : Quaternion.identity;
+            float maxAllowed = ch.isThumb ? 25f : 70f;
+
+            float Clearance(float s)
+            {
+                for (int p = 0; p < n; p++)
+                {
+                    Transform b = ch.phalanges[p];
+                    if (b == null) continue;
+                    float a = Mathf.Clamp(GetPoseAngle(_currentPose, ch, p) * s, 0f, maxAllowed);
+                    b.localRotation = ch.restLocalRots[p] * Quaternion.AngleAxis(a, ch.verifiedAxes[p]);
+                }
+                float m = float.MaxValue;
+                for (int p = 0; p < n; p++)
+                {
+                    Transform b = ch.phalanges[p];
+                    if (b == null) continue;
+                    float len = ch.phalanxLengths != null && p < ch.phalanxLengths.Length ? ch.phalanxLengths[p] : 0.022f;
+                    bool last = p == n - 1;
+                    Vector3 end = !last && ch.phalanges[p + 1] != null ? ch.phalanges[p + 1].position : b.position + b.up * len;
+                    m = Mathf.Min(m, sdf(end) - (last ? fingertipRadius : phalanxRadius) - contactSkin);
+                    if (last) m = Mathf.Min(m, sdf(Vector3.Lerp(b.position, end, 0.5f)) - phalanxRadius - contactSkin);
+                }
+                return m;
+            }
+
+            const float sLo = 0.1f;
+            float sHi = wrap ? 3f : 1f; // углы всё равно ограничены maxAllowed
+            float result;
+            if (Clearance(sHi) >= 0f)
+            {
+                result = 1f; // предмета на пути пальца нет — обычная поза
+            }
+            else if (Clearance(sLo) < 0f)
+            {
+                result = sLo; // палец утоплен даже почти разогнутым — разгибаем максимально
+            }
+            else
+            {
+                float lo = sLo, hi = sHi;
+                for (int it = 0; it < 8; it++)
+                {
+                    float mid = (lo + hi) * 0.5f;
+                    if (Clearance(mid) >= 0f) lo = mid; else hi = mid;
+                }
+                result = lo;
+            }
+            if (!wrap) result = Mathf.Min(result, 1f);
+
+            for (int p = 0; p < n; p++) if (ch.phalanges[p] != null) ch.phalanges[p].localRotation = _fitSaved[p];
+            return result;
+        }
+
+        // ---------- Готовые функции расстояния для типичных предметов ----------
+
+        /// <summary>Капсула (карандаш, ручка штекера): отрезок a-b радиуса r.</summary>
+        public static float SdfCapsule(Vector3 p, Vector3 a, Vector3 b, float r)
+        {
+            Vector3 ab = b - a;
+            float t = ab.sqrMagnitude > 1e-10f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+            return Vector3.Distance(p, a + ab * t) - r;
+        }
+
+        /// <summary>Ориентированный прямоугольный блок (книга): точка в локальном пространстве блока, центр, полуразмеры.</summary>
+        public static float SdfBoxLocal(Vector3 pLocal, Vector3 center, Vector3 half)
+        {
+            Vector3 q = new Vector3(Mathf.Abs(pLocal.x - center.x) - half.x, Mathf.Abs(pLocal.y - center.y) - half.y, Mathf.Abs(pLocal.z - center.z) - half.z);
+            Vector3 outside = Vector3.Max(q, Vector3.zero);
+            return outside.magnitude + Mathf.Min(Mathf.Max(q.x, Mathf.Max(q.y, q.z)), 0f);
+        }
+
+        /// <summary>
+        /// Мгновенно примеряет позу (без анимации), измеряет кончики большого/указательного пальцев и их основания
+        /// в локальном пространстве кости кисти и возвращает пальцы как были. Нужен, чтобы точно вложить предмет в хват.
+        /// </summary>
+        public bool TrySamplePoseLocal(
+            HandPose pose,
+            out Vector3 thumbTipLocal,
+            out Vector3 indexTipLocal,
+            out Vector3 thumbBaseLocal,
+            out Vector3 indexBaseLocal)
+        {
+            thumbTipLocal = indexTipLocal = thumbBaseLocal = indexBaseLocal = Vector3.zero;
+            EnsureFingersInitialized();
+            CaptureRestPosesOnce();
+            if (handBone == null || fingers == null || fingers.Count == 0) return false;
+
+            FingerChain thumb = null, index = null;
+            for (int f = 0; f < fingers.Count; f++)
+            {
+                if (fingers[f] == null || fingers[f].phalanges == null || fingers[f].phalanges.Length == 0) continue;
+                if (fingers[f].isThumb) thumb = fingers[f];
+                else if (fingers[f].fingerName == "Index") index = fingers[f];
+            }
+            if (thumb == null || index == null) return false;
+
+            // Сохраняем текущие повороты, чтобы вернуть всё без следа.
+            var saved = new List<Quaternion[]>(fingers.Count);
+            for (int f = 0; f < fingers.Count; f++)
+            {
+                FingerChain ch = fingers[f];
+                var arr = new Quaternion[ch?.phalanges?.Length ?? 0];
+                for (int p = 0; p < arr.Length; p++) arr[p] = ch.phalanges[p] != null ? ch.phalanges[p].localRotation : Quaternion.identity;
+                saved.Add(arr);
+            }
+
+            Vector3 palmCenter = ComputePalmCenterWorld();
+            Vector3 indexTipRest = ComputeIndexTipWorld();
+            Vector3 defaultAxis = fingerCurlAxis.sqrMagnitude > 1e-5f ? fingerCurlAxis.normalized : Vector3.left;
+
+            for (int f = 0; f < fingers.Count; f++)
+            {
+                FingerChain ch = fingers[f];
+                if (ch == null || ch.phalanges == null) continue;
+                Transform tipBone = ch.phalanges[ch.phalanges.Length - 1];
+                float tipLen = ch.phalanxLengths != null && ch.phalanxLengths.Length > 0 ? ch.phalanxLengths[ch.phalanxLengths.Length - 1] : 0.022f;
+                for (int p = 0; p < ch.phalanges.Length; p++)
+                {
+                    Transform bone = ch.phalanges[p];
+                    if (bone == null) continue;
+                    if (!ch.axisVerified[p])
+                    {
+                        Transform child = p + 1 < ch.phalanges.Length ? ch.phalanges[p + 1] : null;
+                        float len = ch.phalanxLengths != null && p < ch.phalanxLengths.Length ? ch.phalanxLengths[p] : 0.022f;
+                        ch.verifiedAxes[p] = ch.isThumb
+                            ? VerifyThumbAxisTowardIndex(bone, ch.restLocalRots[p], tipBone, tipLen, indexTipRest)
+                            : (p == 0 ? VerifyInwardAxis(bone, child, ch.restLocalRots[p], defaultAxis, len, palmCenter) : ch.verifiedAxes[0]);
+                        ch.axisVerified[p] = true;
+                    }
+                    float maxAllowed = ch.isThumb ? 25f : 70f;
+                    float a = Mathf.Clamp(GetPoseAngle(pose, ch, p), 0f, maxAllowed);
+                    bone.localRotation = ch.restLocalRots[p] * Quaternion.AngleAxis(a, ch.verifiedAxes[p]);
+                }
+            }
+
+            thumbTipLocal = handBone.InverseTransformPoint(ChainTipWorld(thumb));
+            indexTipLocal = handBone.InverseTransformPoint(ChainTipWorld(index));
+            // Основания: пястно-фаланговый сустав большого пальца и костяшка указательного — между ними «перепонка», на которую ложится карандаш.
+            Transform thumbMcp = thumb.phalanges.Length > 1 ? thumb.phalanges[1] : thumb.phalanges[0];
+            thumbBaseLocal = handBone.InverseTransformPoint(thumbMcp.position);
+            indexBaseLocal = handBone.InverseTransformPoint(index.phalanges[0].position);
+
+            for (int f = 0; f < fingers.Count; f++)
+            {
+                FingerChain ch = fingers[f];
+                if (ch?.phalanges == null) continue;
+                for (int p = 0; p < ch.phalanges.Length && p < saved[f].Length; p++)
+                    if (ch.phalanges[p] != null) ch.phalanges[p].localRotation = saved[f][p];
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Кончик пальца (подушечка) в позе pose — в локальном пространстве кости кисти. Пальцы возвращаются как были.
+        /// </summary>
+        public bool TrySampleFingertipLocal(HandPose pose, FingerSet finger, out Vector3 tipLocal)
+        {
+            tipLocal = Vector3.zero;
+            if (!TrySamplePoseLocal(pose, out _, out _, out _, out _)) return false; // гарантирует проверенные оси
+            FingerChain target = null;
+            foreach (var ch in fingers) if (ch != null && ch.phalanges != null && ch.phalanges.Length > 0 && SetOf(ch) == finger) target = ch;
+            if (target == null) return false;
+
+            var saved = new Quaternion[target.phalanges.Length];
+            for (int p = 0; p < saved.Length; p++) saved[p] = target.phalanges[p].localRotation;
+            float maxAllowed = target.isThumb ? 25f : 70f;
+            for (int p = 0; p < target.phalanges.Length; p++)
+            {
+                float a = Mathf.Clamp(GetPoseAngle(pose, target, p), 0f, maxAllowed);
+                target.phalanges[p].localRotation = target.restLocalRots[p] * Quaternion.AngleAxis(a, target.verifiedAxes[p]);
+            }
+            tipLocal = handBone.InverseTransformPoint(ChainTipWorld(target));
+            for (int p = 0; p < saved.Length; p++) target.phalanges[p].localRotation = saved[p];
+            return true;
+        }
+
+        private static Vector3 ChainTipWorld(FingerChain ch)
+        {
+            Transform last = ch.phalanges[ch.phalanges.Length - 1];
+            float len = ch.phalanxLengths != null && ch.phalanxLengths.Length > 0 ? ch.phalanxLengths[ch.phalanxLengths.Length - 1] : 0.02f;
+            return last.position + last.up * len;
         }
 
         private static float GetPoseAngle(HandPose pose, FingerChain chain, int phalanx)
@@ -297,11 +548,29 @@ namespace LastSignal
             switch (pose)
             {
                 case HandPose.PlugPinch:
-                    // Thumb: keep Thumb1 at rest (0..5 deg), bend only Thumb2 & Thumb3 gently (16-20 deg) toward Index
-                    if (isThumb) return phalanx == 0 ? 4f : (phalanx == 1 ? 18f : 20f);
-                    if (name == "Index") return phalanx == 0 ? 38f : (phalanx == 1 ? 42f : 34f);
-                    if (name == "Middle") return phalanx == 0 ? 40f : (phalanx == 1 ? 42f : 36f);
-                    return phalanx == 0 ? 54f : (phalanx == 1 ? 56f : 48f);
+                    // Щепоть за ручку штекера: большой и указательный (средний подпирает), безымянный и мизинец поджаты.
+                    if (isThumb) return phalanx == 0 ? 6f : (phalanx == 1 ? 20f : 18f);
+                    if (name == "Index") return phalanx == 0 ? 30f : (phalanx == 1 ? 32f : 22f);
+                    if (name == "Middle") return phalanx == 0 ? 40f : (phalanx == 1 ? 44f : 32f);
+                    if (name == "Ring") return phalanx == 0 ? 58f : (phalanx == 1 ? 60f : 48f);
+                    return phalanx == 0 ? 62f : (phalanx == 1 ? 64f : 52f);
+
+                case HandPose.BookHold:
+                    // Книга: большой палец прямой — лежит на странице, остальные мягко обхватывают обложку сзади.
+                    // Базовый изгиб небольшой: подгонка по поверхности догибает пальцы ровно до касания обложки.
+                    if (isThumb) return phalanx == 0 ? 8f : (phalanx == 1 ? 10f : 8f);
+                    if (name == "Index") return phalanx == 0 ? 10f : (phalanx == 1 ? 12f : 8f);
+                    if (name == "Middle") return phalanx == 0 ? 12f : (phalanx == 1 ? 12f : 8f);
+                    if (name == "Ring") return phalanx == 0 ? 14f : (phalanx == 1 ? 12f : 8f);
+                    return phalanx == 0 ? 16f : (phalanx == 1 ? 12f : 8f);
+
+                case HandPose.Point:
+                    // Указательный вытянут (касается строки), остальные поджаты, большой прижат сбоку.
+                    if (isThumb) return phalanx == 0 ? 10f : (phalanx == 1 ? 22f : 20f);
+                    if (name == "Index") return phalanx == 0 ? 6f : (phalanx == 1 ? 6f : 4f);
+                    if (name == "Middle") return phalanx == 0 ? 58f : (phalanx == 1 ? 62f : 50f);
+                    if (name == "Ring") return phalanx == 0 ? 62f : (phalanx == 1 ? 66f : 54f);
+                    return phalanx == 0 ? 64f : (phalanx == 1 ? 66f : 54f);
 
                 case HandPose.RadioKnob:
                     // Soft fingertip grip on radio dial

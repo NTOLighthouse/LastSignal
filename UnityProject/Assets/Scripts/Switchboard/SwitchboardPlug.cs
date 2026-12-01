@@ -70,10 +70,46 @@ namespace LastSignal.SwitchboardSystem
                 return;
             }
 
+            // Критически демпфированная пружина вместо экспоненты: скорость штекера непрерывна,
+            // поэтому мгновенный перескок цели (наведение на гнездо/уход с него) превращается в плавную дугу,
+            // а рука, которая держит штекер, не дёргается.
+            // То же время, что у IK рук (unscaled) — штекер и кисть, которая его держит, всегда шагают синхронно.
+            float dt = Time.unscaledDeltaTime;
+            if (dt <= 0f) return;
+            if (!_simInit) SyncSimulationToTransform();
+
+            // Собственная траектория штекера не зависит от того, куда его визуально поставила рука после IK:
+            // иначе пружина штекера и сглаживание кисти раскачивают друг друга (дрожь при выборе гнезда).
             float speed = IsPickedUp ? followCursorSpeed : moveSpeed;
-            float t = 1f - Mathf.Exp(-speed * Time.deltaTime);
-            transform.position = Vector3.Lerp(transform.position, _targetPosition, t);
-            transform.rotation = Quaternion.Slerp(transform.rotation, _targetRotation, t);
+            float smoothTime = Mathf.Max(0.03f, 1.9f / speed);
+            _simPosition = Vector3.SmoothDamp(_simPosition, _targetPosition, ref _moveVelocity, smoothTime, maxMoveSpeed, dt);
+            float rotT = 1f - Mathf.Exp(-(1.2f / smoothTime) * dt);
+            _simRotation = Quaternion.Slerp(_simRotation, _targetRotation, rotT);
+            transform.SetPositionAndRotation(_simPosition, _simRotation);
+        }
+
+        private Vector3 _moveVelocity;
+        private Vector3 _simPosition;
+        private Quaternion _simRotation = Quaternion.identity;
+        private bool _simInit;
+        [SerializeField, Min(0.2f)] private float maxMoveSpeed = 1.8f;
+
+        /// <summary>Держит штекер на месте (например, пока рука к нему тянется): траектория останавливается здесь.</summary>
+        public void HoldSimulationAt(Vector3 position, Quaternion rotation)
+        {
+            _simPosition = position;
+            _simRotation = rotation;
+            _moveVelocity = Vector3.zero;
+            _simInit = true;
+            transform.SetPositionAndRotation(position, rotation);
+        }
+
+        /// <summary>Продолжить собственное движение штекера с того места, где он сейчас виден (например, рука его отпустила).</summary>
+        public void SyncSimulationToTransform()
+        {
+            _simPosition = transform.position;
+            _simRotation = transform.rotation;
+            _simInit = true;
         }
 
         /// <summary>

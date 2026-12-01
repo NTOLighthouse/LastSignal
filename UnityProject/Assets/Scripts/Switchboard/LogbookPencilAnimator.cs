@@ -37,6 +37,26 @@ namespace LastSignal.SwitchboardSystem
         [SerializeField, Range(0f, 0.004f)] private float cursiveAmplitudeHorizontal = 0.0016f;
         [SerializeField, Range(4f, 22f)] private float cursiveFrequency = 13.5f;
 
+        [Header("Почерк (процедурные слова и буквы)")]
+        [Tooltip("Высота строчной буквы (локальные метры страницы).")]
+        [SerializeField, Range(0.001f, 0.008f)] private float letterHeight = 0.0034f;
+        [Tooltip("Доля букв с выносными элементами (б, д, у, р...).")]
+        [SerializeField, Range(0f, 0.6f)] private float ascenderChance = 0.22f;
+        [SerializeField, Range(2, 9)] private int minLettersPerWord = 3;
+        [SerializeField, Range(3, 12)] private int maxLettersPerWord = 7;
+        [Tooltip("Подъём грифеля над бумагой при переходе к следующему слову.")]
+        [SerializeField, Range(0.001f, 0.01f)] private float wordLiftHeight = 0.0035f;
+
+        [Header("Захват / отпускание карандаша рукой")]
+        [Tooltip("Минимум времени, пока рука тянется к лежащему карандашу.")]
+        [SerializeField, Range(0f, 0.8f)] private float graspReachDelay = 0.30f;
+        [Tooltip("Максимум ожидания руки — дальше карандаш поднимается в любом случае.")]
+        [SerializeField, Range(0.2f, 2f)] private float graspReachTimeout = 1.1f;
+        [Tooltip("Пальцы смыкаются на карандаше перед подъёмом.")]
+        [SerializeField, Range(0f, 0.4f)] private float graspSettleTime = 0.12f;
+        [Tooltip("Рука ещё держит положенный карандаш, затем отпускает.")]
+        [SerializeField, Range(0f, 0.5f)] private float releaseHoldDelay = 0.16f;
+
         [Header("Звук карандаша по бумаге")]
         [SerializeField] private AudioSource pencilAudioSource;
         [SerializeField] private AudioClip customWritingClip;
@@ -52,7 +72,37 @@ namespace LastSignal.SwitchboardSystem
         private AudioClip _proceduralWritingClip;
         private AudioClip _proceduralShortClip;
 
+        public enum WritingPhase { None, Reaching, Grasping, Lifting, Writing, Returning, Releasing }
+
+        /// <summary>Рука должна держать карандаш (включая фазу дотягивания до лежащего карандаша).</summary>
         public bool IsWriting { get; private set; }
+        public WritingPhase Phase { get; private set; }
+        /// <summary>Прогресс текущей фазы 0..1.</summary>
+        public float PhaseProgress01 { get; private set; }
+        /// <summary>0..1 — грифель прижат к бумаге (0 при отрыве между словами).</summary>
+        public float TipContact01 { get; private set; }
+        /// <summary>Локальная точка острия грифеля (в пространстве карандаша).</summary>
+        public Vector3 LocalTipOffset => localTipOffset;
+        public Vector3 RestWorldPosition { get { CaptureRestPoseIfNeeded(); return _restWorldPosition; } }
+        public Quaternion RestWorldRotation { get { CaptureRestPoseIfNeeded(); return _restWorldRotation; } }
+
+        /// <summary>
+        /// Контроллер рук сообщает, что кисть действительно обхватила лежащий карандаш.
+        /// Пока false — карандаш лежит (не взлетает сам по себе навстречу руке).
+        /// </summary>
+        public System.Func<bool> GraspReady;
+
+        private struct StrokeSeg
+        {
+            public bool isGap;
+            public float y0, y1;      // вдоль строки (локальный Y страницы)
+            public float height;      // высота петли
+            public float loops;       // количество петель в букве
+            public float weight;      // доля времени
+        }
+
+        private readonly System.Collections.Generic.List<StrokeSeg> _segs = new System.Collections.Generic.List<StrokeSeg>();
+        private float _segWeightTotal;
 
         private void Awake()
         {
@@ -119,6 +169,7 @@ namespace LastSignal.SwitchboardSystem
             {
                 StopCoroutine(_activeRoutine);
                 _activeRoutine = null;
+                TipContact01 = 0f;
             }
 
             _activeRoutine = StartCoroutine(WriteRoutine(
@@ -139,15 +190,41 @@ namespace LastSignal.SwitchboardSystem
             Action onCompleted)
         {
             IsWriting = true;
+            TipContact01 = 0f;
+            BuildHandwriting(localStart, localEnd);
+
+            // Фаза 0: карандаш лежит, рука тянется к нему. Карандаш НЕ двигается, пока кисть его не обхватит.
+            Phase = WritingPhase.Reaching;
+            float elapsed = 0f;
+            while (true)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                PhaseProgress01 = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, graspReachTimeout));
+                bool ready = GraspReady == null || GraspReady();
+                if ((elapsed >= graspReachDelay && ready) || elapsed >= graspReachTimeout) break;
+                yield return null;
+            }
+
+            // Фаза 0.5: пальцы смыкаются на карандаше (он ещё лежит).
+            Phase = WritingPhase.Grasping;
+            elapsed = 0f;
+            while (elapsed < graspSettleTime)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                PhaseProgress01 = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, graspSettleTime));
+                yield return null;
+            }
 
             Vector3 startPos = transform.position;
             Quaternion startRot = transform.rotation;
 
             // Фаза 1: Плавный подъём карандаша со стола по дуге Безье к началу строки.
-            float elapsed = 0f;
+            Phase = WritingPhase.Lifting;
+            elapsed = 0f;
             while (elapsed < liftDuration)
             {
                 elapsed += Time.unscaledDeltaTime;
+                PhaseProgress01 = Mathf.Clamp01(elapsed / liftDuration);
                 float p = SmootherStep(elapsed / liftDuration);
 
                 Vector3 startPointOnSurface = ClampLocalPointToSurface(localStart);
@@ -163,24 +240,30 @@ namespace LastSignal.SwitchboardSystem
             // Фаза 2: Плавное рукописное ведение грифеля по кривой поверхности страницы.
             PlayWritingScratchSound(writeDuration);
 
+            Phase = WritingPhase.Writing;
             elapsed = 0f;
             while (elapsed < writeDuration)
             {
                 elapsed += Time.unscaledDeltaTime;
                 float uRaw = Mathf.Clamp01(elapsed / writeDuration);
-                float uMove = Mathf.Lerp(uRaw, SmootherStep(uRaw), 0.35f);
+                PhaseProgress01 = uRaw;
 
                 // Мягкое нарастание и затухание рукописных колебаний у начала и конца строки (без рывков).
                 float strokeEnv = Mathf.Clamp01(uRaw * 7f) * Mathf.Clamp01((1f - uRaw) * 7f);
 
-                Vector3 localPt = Vector3.Lerp(localStart, localEnd, uMove);
-                localPt.x += Mathf.Sin(elapsed * cursiveFrequency) * cursiveAmplitudeVertical * strokeEnv;
-                localPt.y += Mathf.Cos(elapsed * cursiveFrequency * 0.72f) * cursiveAmplitudeHorizontal * strokeEnv;
+                EvaluateHandwriting(uRaw, localStart, out Vector3 localPt, out float contact);
+                // Небольшой «дрожащий» остаток старой синусоиды — живость руки.
+                localPt.x += Mathf.Sin(elapsed * cursiveFrequency) * cursiveAmplitudeVertical * 0.15f * strokeEnv;
+                localPt.y += Mathf.Cos(elapsed * cursiveFrequency * 0.72f) * cursiveAmplitudeHorizontal * 0.15f * strokeEnv;
+
+                float liftZ = localPt.z;
                 localPt = ClampLocalPointToSurface(localPt);
+                localPt.z += liftZ;
 
                 // Лёгкий подъём острия в самые последние 8% (естественный отрыв руки от бумаги).
                 float liftOff = Mathf.InverseLerp(0.92f, 1.0f, uRaw) * 0.008f;
                 localPt.z += liftOff;
+                TipContact01 = contact * (1f - Mathf.InverseLerp(0.92f, 1.0f, uRaw));
 
                 ComputePencilPoseOnPage(pageTransform, localPt, elapsed, strokeEnv, out Vector3 penPos, out Quaternion penRot);
                 transform.position = penPos;
@@ -191,6 +274,8 @@ namespace LastSignal.SwitchboardSystem
             }
 
             onWriteProgress?.Invoke(1f);
+            TipContact01 = 0f;
+            Phase = WritingPhase.Returning;
 
             // Фаза 3: Плавный возврат карандаша по дуге Безье на исходное место на столе.
             Vector3 leavePos = transform.position;
@@ -199,6 +284,7 @@ namespace LastSignal.SwitchboardSystem
             while (elapsed < returnDuration)
             {
                 elapsed += Time.unscaledDeltaTime;
+                PhaseProgress01 = Mathf.Clamp01(elapsed / returnDuration);
                 float p = SmootherStep(elapsed / returnDuration);
 
                 Vector3 ctrl = Vector3.Lerp(leavePos, _restWorldPosition, 0.45f) + Vector3.up * transitArcHeight;
@@ -210,9 +296,136 @@ namespace LastSignal.SwitchboardSystem
             transform.position = _restWorldPosition;
             transform.rotation = _restWorldRotation;
 
+            // Рука ещё мгновение держит положенный карандаш, затем отпускает.
+            Phase = WritingPhase.Releasing;
+            elapsed = 0f;
+            while (elapsed < releaseHoldDelay)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                PhaseProgress01 = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, releaseHoldDelay));
+                transform.SetPositionAndRotation(_restWorldPosition, _restWorldRotation);
+                yield return null;
+            }
+
+            Phase = WritingPhase.None;
+            PhaseProgress01 = 0f;
             IsWriting = false;
             _activeRoutine = null;
             onCompleted?.Invoke();
+        }
+
+        /// <summary>
+        /// Раскладывает строку на слова и буквы: у каждой буквы своя высота и число петель, между словами — отрыв грифеля.
+        /// </summary>
+        private void BuildHandwriting(Vector3 localStart, Vector3 localEnd)
+        {
+            _segs.Clear();
+            _segWeightTotal = 0f;
+
+            float lineLen = localEnd.y - localStart.y;
+            if (Mathf.Abs(lineLen) < 1e-4f)
+            {
+                return;
+            }
+
+            var rng = new System.Random(Mathf.RoundToInt(Time.realtimeSinceStartup * 1000f));
+            int minL = Mathf.Min(minLettersPerWord, maxLettersPerWord);
+            int maxL = Mathf.Max(minLettersPerWord, maxLettersPerWord);
+
+            // Сначала набираем слова в «единицах букв», потом масштабируем на длину строки.
+            var words = new System.Collections.Generic.List<int>();
+            float units = 0f;
+            const float gapUnits = 1.4f;
+            float targetUnits = Mathf.Max(4f, Mathf.Abs(lineLen) / Mathf.Max(0.0015f, letterHeight * 1.15f));
+            while (units < targetUnits || words.Count == 0)
+            {
+                int n = rng.Next(minL, maxL + 1);
+                words.Add(n);
+                units += n + gapUnits;
+            }
+            units -= gapUnits;
+
+            float unit = lineLen / units;
+            float y = localStart.y;
+            for (int w = 0; w < words.Count; w++)
+            {
+                for (int l = 0; l < words[w]; l++)
+                {
+                    float widthJitter = 0.8f + (float)rng.NextDouble() * 0.45f;
+                    bool tall = rng.NextDouble() < ascenderChance;
+                    var seg = new StrokeSeg
+                    {
+                        isGap = false,
+                        y0 = y,
+                        y1 = y + unit * widthJitter,
+                        height = letterHeight * (tall ? 1.9f : 0.85f + (float)rng.NextDouble() * 0.3f) * (tall && rng.NextDouble() < 0.4 ? -1f : 1f),
+                        loops = rng.NextDouble() < 0.3 ? 2f : 1f,
+                        weight = widthJitter
+                    };
+                    _segs.Add(seg);
+                    _segWeightTotal += seg.weight;
+                    y = seg.y1;
+                }
+
+                if (w < words.Count - 1)
+                {
+                    var gap = new StrokeSeg { isGap = true, y0 = y, y1 = y + unit * gapUnits, weight = 0.55f };
+                    _segs.Add(gap);
+                    _segWeightTotal += gap.weight;
+                    y = gap.y1;
+                }
+            }
+
+            // Поджимаем последний сегмент точно в конец строки.
+            if (_segs.Count > 0)
+            {
+                var last = _segs[_segs.Count - 1];
+                last.y1 = localEnd.y;
+                _segs[_segs.Count - 1] = last;
+            }
+        }
+
+        /// <summary>
+        /// tip — точка грифеля на странице (z = подъём над поверхностью при отрыве между словами).
+        /// </summary>
+        private void EvaluateHandwriting(float u, Vector3 localStart, out Vector3 tip, out float contact)
+        {
+            tip = localStart;
+            contact = 1f;
+            if (_segs.Count == 0 || _segWeightTotal <= 0f)
+            {
+                return;
+            }
+
+            float wPos = Mathf.Clamp01(u) * _segWeightTotal;
+            int i = 0;
+            while (i < _segs.Count - 1 && wPos > _segs[i].weight)
+            {
+                wPos -= _segs[i].weight;
+                i++;
+            }
+
+            StrokeSeg s = _segs[i];
+            float t = Mathf.Clamp01(wPos / Mathf.Max(1e-5f, s.weight));
+            float baseX = localStart.x;
+
+            if (s.isGap)
+            {
+                // Отрыв: грифель поднимается дугой и быстро переносится к следующему слову.
+                float e = SmootherStep(t);
+                tip = new Vector3(baseX, Mathf.Lerp(s.y0, s.y1, e), Mathf.Sin(t * Mathf.PI) * wordLiftHeight);
+                contact = 1f - Mathf.Sin(t * Mathf.PI);
+            }
+            else
+            {
+                // Курсивная петля: продвижение вдоль строки с откатом назад на вершине петли.
+                float ang = t * Mathf.PI * 2f * s.loops;
+                float width = s.y1 - s.y0;
+                float along = Mathf.Lerp(s.y0, s.y1, t) - Mathf.Sin(ang) * width * 0.28f;
+                float up = (1f - Mathf.Cos(ang)) * 0.5f * s.height;
+                tip = new Vector3(baseX + up, along, 0f);
+                contact = 1f;
+            }
         }
 
         private Vector3 ClampLocalPointToSurface(Vector3 localPointOnPage)

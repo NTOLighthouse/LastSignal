@@ -79,6 +79,8 @@ namespace LastSignal.SwitchboardSystem
 
         /// <summary>Срабатывает при клике по строке абонента: (id позывного, отображаемое имя).</summary>
         public event Action<string, string> OnSubscriberClicked;
+        /// <summary>Мировая точка на странице, куда нажал игрок (для жеста руки — палец касается строки).</summary>
+        public event Action<Vector3> OnRowPressedWorld;
 
         private void Awake()
         {
@@ -167,12 +169,14 @@ namespace LastSignal.SwitchboardSystem
             }
 
             int nextRow = -1;
+            Vector3 hitPoint = Vector3.zero;
             Ray ray = cam.ScreenPointToRay(mousePos);
             if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, raycastMask, QueryTriggerInteraction.Collide))
             {
                 if (hit.transform == transform || hit.transform.IsChildOf(transform))
                 {
                     nextRow = ResolveRowIndexFromUV(hit.textureCoord);
+                    hitPoint = hit.point;
                 }
             }
 
@@ -200,6 +204,7 @@ namespace LastSignal.SwitchboardSystem
                     Debug.Log($"[Logbook] Выбран абонент: {sub.displayName} ({sub.id})");
                 }
 
+                OnRowPressedWorld?.Invoke(hitPoint);
                 OnSubscriberClicked?.Invoke(sub.id, sub.displayName);
                 onSubscriberClickedEvent?.Invoke(sub.id);
             }

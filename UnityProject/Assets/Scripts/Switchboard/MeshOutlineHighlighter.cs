@@ -120,6 +120,8 @@ namespace LastSignal.SwitchboardSystem
                 return;
             }
 
+            // MaterialPropertyBlock не переживает перезагрузку скриптов во время Play (остальные поля восстанавливаются) — создаём лениво.
+            _propertyBlock ??= new MaterialPropertyBlock();
             _outlineRenderer.GetPropertyBlock(_propertyBlock);
             _propertyBlock.SetColor(OutlineColorId, outlineColor);
             _propertyBlock.SetFloat(OutlineWidthId, outlineWidth);

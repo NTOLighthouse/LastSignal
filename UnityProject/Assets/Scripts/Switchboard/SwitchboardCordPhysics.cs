@@ -9,6 +9,8 @@ namespace LastSignal.SwitchboardSystem
     /// - Автоматически засыпает (0 ms CPU), когда оба конца в покое, и мгновенно просыпается при движении штекера.
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
+    // 38: после HandHeldItemSolver (35), который ставит штекер точно в кисть, — провод не отстаёт на кадр.
+    [DefaultExecutionOrder(38)]
     public sealed class SwitchboardCordPhysics : MonoBehaviour
     {
         [Header("Точки крепления")]

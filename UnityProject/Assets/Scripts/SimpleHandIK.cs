@@ -35,6 +35,22 @@ namespace LastSignal
         [Tooltip("Скорость сглаживания поворота кисти (7-9 для плавного тактильного вращения).")]
         [Range(3f, 25f)] public float rotationSmoothSpeed = 8f;
 
+        [Header("Плотное слежение, пока предмет в руке")]
+        [Tooltip("Включается контроллером, когда кисть держит предмет: убирает запаздывание, чтобы предмет не «уплывал» из пальцев.")]
+        public bool tightTracking = false;
+        [Range(0.004f, 0.1f)] public float tightPositionSmoothTime = 0.006f;
+        [Range(8f, 80f)] public float tightRotationSmoothSpeed = 40f;
+        [Tooltip("Скорость перехода между обычным и плотным слежением (1/сек).")]
+        [Range(1f, 40f)] public float tightBlendSpeed = 18f;
+
+        [Header("Быстрое дотягивание до предмета")]
+        [Tooltip("Включается контроллером, пока рука тянется к предмету по клику: короче сглаживание веса и позиции.")]
+        public bool reachBoost = false;
+        [Range(0.04f, 0.4f)] public float reachWeightSmoothTime = 0.13f;
+        [Range(0.02f, 0.3f)] public float reachPositionSmoothTime = 0.11f;
+        [Tooltip("Максимальная скорость кисти при дотягивании (м/с).")]
+        [Range(0.5f, 4f)] public float maxHandSpeed = 1.6f;
+
         [Header("Живое дыхание рук при удержании книги/письма")]
         public bool enableHandBreathing = false;
         [Range(0f, 0.008f)] public float breathingAmplitude = 0.0025f;
@@ -76,8 +92,117 @@ namespace LastSignal
         private bool _smoothInitialized;
         private float _breathClock;
         private float _breathBlend;
+        private float _tightBlend;
+        private float _swivelDeg;
+        private float _swivelVel;
+        [Range(0.02f, 0.3f)] public float swivelSmoothTime = 0.09f;
+
+        [Header("Руки не проходят сквозь стол (поворот локтя)")]
+        public bool avoidSurfaces = true;
+        [Range(0.02f, 0.08f)] public float upperArmRadius = 0.05f;
+        [Range(0.02f, 0.07f)] public float elbowRadius = 0.048f;
+        [Range(0.015f, 0.05f)] public float wristRadius = 0.036f;
+        [Range(60f, 900f)] public float swivelSpeedDegPerSec = 360f;
+        [Range(30f, 170f)] public float maxSwivelDeg = 150f;
+
+        [Tooltip("Доля длины руки у предела дотягивания, где рука выпрямляется мягко (без щелчка локтя).")]
+        [Range(0f, 0.25f)] public float softReachFraction = 0.10f;
+
+        /// <summary>
+        /// «Мягкий IK»: у самого предела длины руки расстояние подходит к максимуму асимптотически.
+        /// У почти прямой руки локоть сверхчувствителен к малым сдвигам кисти — без этого он «щёлкает» и дрожит.
+        /// </summary>
+        private float SoftReach(float d, float maxReach)
+        {
+            float zone = maxReach * softReachFraction;
+            if (zone < 1e-4f) return d;
+            float start = maxReach - zone;
+            if (d <= start) return d;
+            return start + zone * (1f - Mathf.Exp(-(d - start) / zone));
+        }
+
+        /// <summary>
+        /// Минимальный поворот локтя (градусы вокруг оси плечо→кисть), при котором рука не утоплена в поверхности.
+        /// </summary>
+        private float FindSurfaceSwivel(Vector3 a, Vector3 dir, float dist, float l1, float cosA, float sinA, Vector3 poleDir, float prefer)
+        {
+            HandSurfaceGuard guard = HandSurfaceGuard.Instance;
+            if (!avoidSurfaces || guard == null) return 0f;
+
+            float ArmCost(float deg)
+            {
+                Vector3 pd = Mathf.Abs(deg) > 0.001f ? Quaternion.AngleAxis(deg, dir) * poleDir : poleDir;
+                Vector3 elbow = a + dir * (l1 * cosA) + pd * (l1 * sinA);
+                Vector3 wrist = a + dir * dist;
+                float c = 0f;
+                c = Mathf.Max(c, guard.ArmPenetration(Vector3.Lerp(a, elbow, 0.55f), upperArmRadius));
+                c = Mathf.Max(c, guard.ArmPenetration(Vector3.Lerp(a, elbow, 0.85f), upperArmRadius));
+                c = Mathf.Max(c, guard.ArmPenetration(elbow, elbowRadius));
+                c = Mathf.Max(c, guard.ArmPenetration(Vector3.Lerp(elbow, wrist, 0.25f), Mathf.Lerp(elbowRadius, wristRadius, 0.25f)));
+                c = Mathf.Max(c, guard.ArmPenetration(Vector3.Lerp(elbow, wrist, 0.5f), Mathf.Lerp(elbowRadius, wristRadius, 0.5f)));
+                c = Mathf.Max(c, guard.ArmPenetration(Vector3.Lerp(elbow, wrist, 0.72f), Mathf.Lerp(elbowRadius, wristRadius, 0.72f)));
+                return c;
+            }
+
+            float baseCost = ArmCost(0f);
+            if (baseCost <= 0f) return 0f;
+            // Гистерезис: пока прежний поворот локтя годится — держим его (никаких перескоков «вверх/вниз» между кадрами).
+            if (Mathf.Abs(prefer) > 0.5f && ArmCost(prefer) <= 0f) return prefer;
+
+            float best = 0f, bestCost = baseCost;
+            for (float step = 5f; step <= maxSwivelDeg; step += 5f)
+            {
+                float cp = ArmCost(step), cm = ArmCost(-step);
+                if (cp <= 0f || cm <= 0f)
+                {
+                    if (cp <= 0f && cm <= 0f) return Mathf.Abs(step - prefer) <= Mathf.Abs(-step - prefer) ? step : -step;
+                    return cp <= 0f ? step : -step;
+                }
+                if (cp < bestCost) { bestCost = cp; best = step; }
+                if (cm < bestCost) { bestCost = cm; best = -step; }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Жёстко дорешивает руку так, чтобы кисть встала в (handPos, handRot), с учётом полюса и поворота локтя.
+        /// Используется охранником поверхностей после IK и пальцев. Длины костей берутся текущие (с учётом растяжения).
+        /// </summary>
+        public void ForceSolveTo(Vector3 handPos, Quaternion handRot)
+        {
+            if (upperArm == null || forearm == null || hand == null) return;
+            Vector3 a = upperArm.position;
+            float l1 = Vector3.Distance(a, forearm.position);
+            float l2 = Vector3.Distance(forearm.position, hand.position);
+            if (l1 < 0.001f || l2 < 0.001f) return;
+
+            Vector3 toT = handPos - a;
+            float dist = Mathf.Clamp(SoftReach(toT.magnitude, (l1 + l2) * 0.995f), Mathf.Abs(l1 - l2) + 0.01f, (l1 + l2) * 0.995f);
+            Vector3 dir = toT.sqrMagnitude > 1e-8f ? toT.normalized : Vector3.forward;
+
+            // Сохраняем текущую плоскость локтя (она уже учитывает полюс и поворот от IK).
+            Vector3 poleDir = Vector3.ProjectOnPlane(forearm.position - a, dir);
+            if (poleDir.sqrMagnitude < 1e-6f) poleDir = Vector3.ProjectOnPlane(Vector3.down, dir);
+            poleDir.Normalize();
+
+            float cosA = Mathf.Clamp((l1 * l1 + dist * dist - l2 * l2) / (2f * l1 * dist), -1f, 1f);
+            float sinA = Mathf.Sqrt(Mathf.Max(0f, 1f - cosA * cosA));
+            float extra = FindSurfaceSwivel(a, dir, dist, l1, cosA, sinA, poleDir, 0f);
+            if (Mathf.Abs(extra) > 0.01f) poleDir = Quaternion.AngleAxis(extra, dir) * poleDir;
+
+            Vector3 elbow = a + dir * (l1 * cosA) + poleDir * (l1 * sinA);
+            Vector3 upperDir = (elbow - a).normalized;
+            Vector3 lowerDir = (a + dir * dist - elbow).normalized;
+
+            Quaternion keepHand = handRot;
+            upperArm.rotation = Quaternion.FromToRotation((forearm.position - a).normalized, upperDir) * upperArm.rotation;
+            forearm.rotation = Quaternion.FromToRotation((hand.position - forearm.position).normalized, lowerDir) * forearm.rotation;
+            hand.rotation = keepHand;
+        }
 
         public float SmoothedWeight => _smoothWeight;
+        /// <summary>Текущий поворот локтя для обхода поверхностей (градусы) — для диагностики.</summary>
+        public float SurfaceSwivelDeg => _swivelDeg;
         public float CurrentStretchFactor => _currentStretch;
         public Vector3 SmoothedTargetPosition => _smoothInitialized
             ? _smoothPos
@@ -92,6 +217,22 @@ namespace LastSignal
             : ((forearm != null && hand != null) ? Vector3.Distance(forearm.position, hand.position) : 0.28f);
 
         public float MaxReach => (UpperArmLength + ForearmLength) * 0.92f;
+
+        /// <summary>Поворот кости кисти, который IK выставит для таргета с данным поворотом (forward = пальцы, up = тыл ладони).</summary>
+        public Quaternion HandRotationFromTarget(Quaternion targetRot)
+        {
+            Vector3 finger = targetRot * Vector3.forward;
+            Vector3 dorsal = Vector3.ProjectOnPlane(targetRot * Vector3.up, finger);
+            if (dorsal.sqrMagnitude < 1e-6f) dorsal = Vector3.ProjectOnPlane(Vector3.up, finger);
+            return Quaternion.LookRotation(dorsal.normalized, finger) * Quaternion.Euler(handRotationOffsetEuler);
+        }
+
+        /// <summary>Обратное преобразование: поворот таргета, при котором кисть примет поворот handRot.</summary>
+        public Quaternion TargetRotationFromHand(Quaternion handRot)
+        {
+            Quaternion q = handRot * Quaternion.Inverse(Quaternion.Euler(handRotationOffsetEuler));
+            return Quaternion.LookRotation(q * Vector3.up, q * Vector3.forward);
+        }
 
         private void Awake()
         {
@@ -138,6 +279,9 @@ namespace LastSignal
             RestoreRestBonePositions();
             weight = 0f;
             clampWristRotation = false;
+            tightTracking = false;
+            reachBoost = false;
+            _tightBlend = 0f;
             _smoothWeight = 0f;
             _weightVelocity = 0f;
             _posVelocity = Vector3.zero;
@@ -172,7 +316,7 @@ namespace LastSignal
                     _smoothWeight,
                     desiredWeight,
                     ref _weightVelocity,
-                    Mathf.Max(0.01f, weightSmoothTime),
+                    Mathf.Max(0.01f, reachBoost && desiredWeight > _smoothWeight ? reachWeightSmoothTime : weightSmoothTime),
                     Mathf.Infinity,
                     dt);
             }
@@ -201,6 +345,14 @@ namespace LastSignal
 
             // Smoothly guide virtual target toward active target (never teleports on target swap!)
             // When returning to Idle (target == null or desiredWeight == 0), hold/coast smoothly at last pose while _smoothWeight fades out.
+            if (dt > 0f)
+            {
+                _tightBlend = Mathf.MoveTowards(_tightBlend, tightTracking ? 1f : 0f, tightBlendSpeed * dt);
+            }
+            float baseSmooth = reachBoost ? Mathf.Min(positionSmoothTime, reachPositionSmoothTime) : positionSmoothTime;
+            float posSmooth = Mathf.Lerp(Mathf.Max(0.01f, baseSmooth), tightPositionSmoothTime, _tightBlend);
+            float rotSpeed = Mathf.Lerp(rotationSmoothSpeed, tightRotationSmoothSpeed, _tightBlend);
+
             if (target != null && desiredWeight > 0.001f)
             {
                 if (dt > 0f)
@@ -209,11 +361,12 @@ namespace LastSignal
                         _smoothPos,
                         target.position,
                         ref _posVelocity,
-                        Mathf.Max(0.01f, positionSmoothTime),
-                        Mathf.Infinity,
+                        Mathf.Max(0.004f, posSmooth),
+                        // Предел скорости кисти: человек тянется ≈1–1.5 м/с; при плотном удержании предела нет (предмет ведёт сам).
+                        Mathf.Lerp(maxHandSpeed, 50f, _tightBlend),
                         dt);
 
-                    float rotT = 1f - Mathf.Exp(-rotationSmoothSpeed * dt);
+                    float rotT = 1f - Mathf.Exp(-rotSpeed * dt);
                     _smoothRot = Quaternion.Slerp(_smoothRot, target.rotation, rotT);
                 }
             }
@@ -301,7 +454,7 @@ namespace LastSignal
             float sL2 = l2 * stretch;
             float maxReach = (sL1 + sL2) * 0.995f;
             float minReach = Mathf.Abs(sL1 - sL2) + 0.015f;
-            float dist = Mathf.Clamp(rawDist, minReach, maxReach);
+            float dist = Mathf.Clamp(SoftReach(rawDist, maxReach), minReach, maxReach);
             Vector3 dir = toTarget.sqrMagnitude > 1e-8f ? toTarget.normalized : Vector3.forward;
 
             Vector3 polePos = pole != null ? pole.position : (a + Vector3.down * 0.4f);
@@ -319,6 +472,14 @@ namespace LastSignal
             // Law of cosines for elbow position (using soft-stretched segment lengths sL1, sL2)
             float cosAngleA = Mathf.Clamp((sL1 * sL1 + dist * dist - sL2 * sL2) / (2f * sL1 * dist), -1f, 1f);
             float sinAngleA = Mathf.Sqrt(Mathf.Max(0f, 1f - cosAngleA * cosAngleA));
+
+            // Локоть не должен уводить предплечье/плечо в стол: проворачиваем его вокруг оси «плечо-кисть».
+            float swivelTarget = FindSurfaceSwivel(a, dir, dist, sL1, cosAngleA, sinAngleA, poleDir, _swivelDeg);
+            _swivelDeg = dt > 0f
+                ? Mathf.SmoothDamp(_swivelDeg, swivelTarget, ref _swivelVel, swivelSmoothTime, swivelSpeedDegPerSec, dt)
+                : swivelTarget;
+            if (Mathf.Abs(_swivelDeg) > 0.01f) poleDir = Quaternion.AngleAxis(_swivelDeg, dir) * poleDir;
+
             Vector3 desiredElbow = a + dir * (sL1 * cosAngleA) + poleDir * (sL1 * sinAngleA);
 
             Vector3 desiredUpperDir = (desiredElbow - a).normalized;
